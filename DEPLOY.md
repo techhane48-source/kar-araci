@@ -101,3 +101,18 @@ php /home/KULLANICI_ADI/scripts/sync.php
 - Hostinger'da Apache `Authorization` başlığını PHP'ye geçirmeyebilir. Bunun için `public_html/.htaccess` içinde şu satır var; rozetler yine "Erişim anahtarı yok" derse sunucu ayarını kontrol edin:
   `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`
 - Eklenti kurulumu: `chrome-eklenti/README.md`.
+
+## Canlıya güncelleme (covisca.com)
+
+`scripts/deploy/canli-guncelle.sh` sunucuda çalışır:
+
+```
+bash canli-guncelle.sh incele  karfiyat-<commit>.tar.gz   # değişiklik yapmaz: fark, veritabanı sayıları
+bash canli-guncelle.sh yayinla karfiyat-<commit>.tar.gz   # yedek → test → canlı DB kopyasında deneme → yayın → kontrol → hata olursa geri dönüş
+bash canli-guncelle.sh geri-al ~/karfiyat-yedekler/<zaman>
+```
+
+- Paket: `git archive <commit> includes public_html scripts | gzip > karfiyat-<commit>.tar.gz`
+- Yedekler `~/karfiyat-yedekler/` altında (kod, `app.sqlite` çevrimiçi yedeği, `.enc-key`), son 10 tutulur.
+- `data/` hiç değiştirilmez; `includes/config.php` canlıdaki kalır; `public_html/.htaccess` canlıdaki kalır, yalnız eksik satır eklenir.
+- Yayın; üye, mağaza bağlantısı, ürün ve maliyet toplamı ile bağlantı şifrelerinin özeti yayından önce ve sonra aynı değilse ya da sayfalar 200/302 dönmezse kendiliğinden geri alır.
