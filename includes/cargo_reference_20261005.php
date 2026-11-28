@@ -29,4 +29,4 @@ foreach($carriers as $i=>$carrier)for($desi=1;$desi<=10;$desi++){
 // One independently published additional discrete row (no interpolation).
 $rows[]=['carrier'=>'TEX','desi'=>4,'min_sale'=>350,'max_sale'=>null,'gross_tl'=>128.64];
 $rows[]=['carrier'=>'DHL','desi'=>4,'min_sale'=>350,'max_sale'=>null,'gross_tl'=>149.99];
-return ['from'=>'2026-10-05','through'=>'2026-11-27','source'=>'https://ecomiro.com/tr/trendyol-kargo-ucreti-hesaplama','confidence'=>'secondary_partial','rows'=>$rows];
+return ['from'=>'2026-10-05','through'=>'9999-12-31','source'=>'Trendyol barem tablosu, 10 Ağustos 2026 (parasut.com, webtegra.com, ezv.com.tr ile Kasım 2026 itibarıyla teyit; bitiş tarihi belirtilmemiş, değişince güncellenmeli)','confidence'=>'secondary_partial','rows'=>$rows];

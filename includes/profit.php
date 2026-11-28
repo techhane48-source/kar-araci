@@ -200,7 +200,7 @@ function calc_order_profit(array $order, array $byBarcode): array
     if($commissionOverride&&(!is_numeric($order['commission_override'])||!is_finite((float)$order['commission_override'])||(float)$order['commission_override']<0||(float)$order['commission_override']>$sale))return $fail((string)$commissionSource);
     $cost=0.0; $cargo=0.0; $commission=0.0; $saleVat=0.0; $costVat=0.0;
     $stopaj=0.0; $sum=0.0; $extra=0.0;
-    $seenLines=[];
+    $seenLines=[];$catalogCostUsed=false;
     foreach ($lines as $line) {
         if(!is_array($line))return $fail('Satır biçimi geçersiz.');
         $lineId=(string)($line['line_id']??'');
@@ -210,7 +210,11 @@ function calc_order_profit(array $order, array $byBarcode): array
         if ($qty<=0 || !is_numeric($line['quantity']??null) || (float)$line['quantity']!==(float)$qty || !isset($line['price']) || !is_numeric($line['price']) || !is_finite((float)$line['price']) || (float)$line['price']<0) return $fail('Satır fiyatı/adedi eksik.');
         if (!order_is_active_sale($line)) return $fail('Kısmi iptal/iade: finansal kayıt bekleniyor.');
         $product=$byBarcode[$line['barcode']??'']??null;
-        if (($order['marketplace']??'')==='trendyol' && !isset($line['cost_snapshot'])) return $fail('Sipariş tarihine ait maliyet veya ilk gözlem eksik.');
+        // Sipariş anı maliyet kaydı yoksa katalog maliyeti kullanılır ve kaynakta belirtilir (tahmin).
+        if (($order['marketplace']??'')==='trendyol' && !isset($line['cost_snapshot'])) {
+            if (!$product || !is_numeric($product['cost']??null) || (float)$product['cost']<=0) return $fail('Ürün maliyeti eksik.');
+            $catalogCostUsed=true;
+        }
         $unitCost=$line['cost_snapshot']??$product['cost']??null;
         if (!$product || !is_numeric($unitCost)||!is_finite((float)$unitCost)||(float)$unitCost<=0) return $fail('Ürün maliyeti eksik.');
         // Invoice net is not seller settlement. Platform-funded discounts require reconciliation.
@@ -252,7 +256,7 @@ function calc_order_profit(array $order, array $byBarcode): array
     if(!is_finite($impairment)||$impairment<0)return $fail('İade stok kaybı geçersiz.');
     $cost+=$impairment; // Gross impairment once; no new purchase VAT credit.
     $profit=$sale-$cost-$cargo-$commission-$service-$stopaj-$netVat;
-    return ['ok'=>true,'estimated'=>true,'sale'=>$sale,'cost'=>$cost,'cargo'=>$cargo,'cargo_source'=>$cargoSource,'profit'=>$profit,
+    return ['ok'=>true,'estimated'=>true,'sale'=>$sale,'cost'=>$cost,'cargo'=>$cargo,'cargo_source'=>$cargoSource,'profit'=>$profit,'cost_source'=>$catalogCostUsed?'Katalog maliyeti (sipariş anı kaydı yok)':'Sipariş anı maliyeti',
         'margin'=>$profit/$sale*100,'ratio'=>$profit/$cost*100,'commission'=>$commission,'commission_source'=>$commissionSource,
         'service_fee'=>$service,'stopaj'=>$stopaj,'net_kdv'=>$netVat,'extra_fee'=>0.0,'return_loss'=>0.0];
 }
