@@ -100,16 +100,20 @@ For low-value original packages, the secondary barem table rechecked through 27 
 
 ## Canlıya otomatik yayın (covisca.com)
 
-`master`'a yapılan her push `.github/workflows/deploy.yml` ile canlıya gider:
+`master`'a yapılan her push en geç 2 dakika içinde canlıya çıkar:
 
-1. GitHub Actions PHP testlerini çalıştırır (HTTP sunucusu isteyen akış testleri hariç).
-2. `includes/`, `public_html/`, `scripts/` paketlenir ve SSH anahtarıyla (`DEPLOY_SSH_KEY` gizli değişkeni, sunucu parmak izi sabit) sunucuya gönderilir.
-3. Sunucuda `scripts/deploy/canli-guncelle.sh yayinla` çalışır:
-   - kod, `data/app.sqlite` (çevrimiçi yedek) ve `data/.enc-key` → `~/karfiyat-yedekler/<zaman>/` (son 10 tutulur)
-   - paket canlıdaki bir PHP dosyasını içermiyorsa durur (eski dalın canlıyı geri götürmesini engeller)
-   - testler ve canlı veritabanının kopyasında göç denemesi; üye, mağaza bağlantısı, ürün, sipariş, hakediş sayıları, maliyet toplamı ve şifreli bağlantı özeti değişirse durur
-   - `data/` hiç değiştirilmez; `includes/config.php` ve `public_html/.htaccess` canlıdaki kalır
-   - yayın sonrası ana sayfa, giriş ve tüm sayfalar 5xx için taranır; hata varsa önceki sürüme döner
-
-Elle: Actions → "Canlıya yayın (covisca.com)" → Run workflow. Elle geri dönüş (sunucuda):
-`bash ~/karfiyat-yayin/canli-guncelle.sh geri-al ~/karfiyat-yedekler/<zaman>`
+- Sunucuda cron (`*/2 * * * *`) `~/karfiyat-yayin/oto-yayin.sh`'ı çalıştırır. Betik GitHub'daki master'ın son commit'ine bakar
+  (repo herkese açık, gizli anahtar gerekmez), yeni commit varsa kaynağı indirip paketler ve o commit'teki
+  `scripts/deploy/canli-guncelle.sh yayinla` ile yayınlar. Kayıt: `~/karfiyat-yayin/oto.log`.
+  Yayındaki commit ve sonucu: https://covisca.com/yayin-durumu.txt
+- `canli-guncelle.sh yayinla`:
+  - kod, `data/app.sqlite` (çevrimiçi yedek) ve `data/.enc-key` → `~/karfiyat-yedekler/<zaman>/` (son 10 tutulur)
+  - paket canlıdaki bir PHP dosyasını içermiyorsa durur (eski bir dalın canlıyı geri götürmesini engeller)
+  - testler ve canlı veritabanının kopyasında göç denemesi; üye, mağaza bağlantısı, ürün, sipariş, hakediş sayıları,
+    maliyet toplamı ve şifreli bağlantı özeti değişirse durur
+  - `data/` hiç değiştirilmez; `includes/config.php` ve `public_html/.htaccess` canlıdaki kalır
+  - yayın sonrası ana sayfa, giriş ve tüm sayfalar 5xx için taranır; hata varsa önceki sürüme döner
+- GitHub Actions'ta "Yayın öncesi testler" her push'ta aynı testleri çalıştırır.
+- Kurulum (bir kez, sunucuda): `bash scripts/deploy/oto-yayin-kur.sh`
+- Elle geri dönüş: `bash ~/karfiyat-yayin/canli-guncelle.sh geri-al ~/karfiyat-yedekler/<zaman>`
+- Başarısız yayın aynı commit için tekrar denenmez; düzeltme push'lanınca yeniden dener.
