@@ -48,6 +48,10 @@ check_layout() {
   [ -f "$ROOT/data/app.sqlite" ] || die "$ROOT/data/app.sqlite yok"
 }
 
+STAGE=""; TRY=""
+cleanup() { [ -n "$STAGE" ] && rm -rf "$STAGE"; [ -n "$TRY" ] && rm -f "$TRY"; true; }
+trap cleanup EXIT
+
 unpack_release() { # $1 tar.gz → $STAGE
   STAGE="$ROOT/.surum-$TS"
   mkdir -p "$STAGE"
@@ -72,6 +76,8 @@ incele)
   done
   say "Yalnız canlıda olan dosyalar (dokunulmaz)"
   for d in includes public_html; do (cd "$ROOT" && find "$d" -type f -not -path 'public_html/.well-known/*') | while read -r f; do [ -f "$STAGE/$f" ] || echo "  = $f"; done; done | head -60
+  LIVEONLY="$(for d in includes public_html; do (cd "$ROOT" && find "$d" -type f -name '*.php') | while read -r f; do [ -f "$STAGE/$f" ] || echo "$f"; done; done | wc -l)"
+  [ "$LIVEONLY" -gt 0 ] && echo "   UYARI: canlıda bu pakette olmayan $LIVEONLY PHP dosyası var — paket canlıdaki sürümden eski/farklı olabilir"
   say "config.php farkı (canlıdaki korunur)"; diff "$ROOT/includes/config.php" "$STAGE/includes/config.php" || true
   say "public_html/.htaccess farkı"; diff "$ROOT/public_html/.htaccess" "$STAGE/public_html/.htaccess" || true
   say "Zamanlanmış görevler"; crontab -l 2>/dev/null || echo "(crontab okunamadı — hPanel Cron Jobs'tan bakılmalı)"
@@ -93,12 +99,27 @@ yayinla)
 
   say "2/7 Paket açılıyor ve sözdizimi kontrolü"
   unpack_release "$ARG"
+  MISSING="$(for d in includes public_html; do (cd "$ROOT" && find "$d" -type f -name '*.php') | while read -r f; do [ -f "$STAGE/$f" ] || echo "$f"; done; done)"
+  if [ -n "$MISSING" ] && [ "${ZORLA:-0}" != 1 ]; then
+    printf '%s\n' "$MISSING" | head -20 | sed 's/^/   canlıda var, pakette yok: /'
+    die "paket canlıdaki sürümün bazı dosyalarını içermiyor (eski/farklı dal?) — canlıya dokunulmadı"
+  fi
   find "$STAGE" -name '*.php' -print0 | xargs -0 -n1 "$PHP" -l >/dev/null || die "PHP sözdizimi hatası"
 
   say "3/7 Testler (geçici veritabanıyla)"
-  for t in test-hesap test-motor test-tarife; do
-    [ -f "$STAGE/scripts/$t.php" ] && (cd "$STAGE" && "$PHP" "scripts/$t.php" | tail -1) || die "$t başarısız"
+  TFAIL=""
+  for t in "$STAGE"/scripts/test-*.php; do
+    [ -f "$t" ] || continue
+    n="$(basename "$t" .php)"
+    case "$n" in test-akislar|test-backup-restore) continue;; esac   # HTTP sunucusu / canlı dosya gerektirenler
+    if out="$(cd "$STAGE" && KARFIYAT_DB="$BK/test-$n.sqlite" timeout 120 "$PHP" "scripts/$n.php" 2>&1)"; then
+      echo "   ✓ $n: $(printf '%s' "$out" | tail -1)"
+    else
+      echo "   ✗ $n"; printf '%s\n' "$out" | grep -E '✗|FAIL|Fatal|Error' | head -5 | sed 's/^/       /'; TFAIL="$TFAIL $n"
+    fi
+    rm -f "$BK/test-$n.sqlite"
   done
+  [ -z "$TFAIL" ] || die "testler başarısız:$TFAIL — canlıya dokunulmadı"
 
   say "4/7 Canlı veritabanının kopyasında yeni sürüm denemesi (göçler + sayfalar)"
   TRY="$BK/deneme.sqlite"; cp "$BK/app.sqlite" "$TRY"
@@ -144,7 +165,6 @@ yayinla)
     bash "$SELF" geri-al "$BK"
     exit 2
   fi
-  rm -rf "$STAGE" "$TRY"
   echo "$TS" > "$BK/yayinlandi.txt"
   say "7/7 Yayında. Yedek: $BK"
   ls -1dt "$BACKUPS"/*/ | tail -n +11 | xargs -r rm -rf   # son 10 yedek tutulur
