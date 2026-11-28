@@ -97,3 +97,19 @@ hPanel > Websites > Manage site > Cron Jobs alanında Custom komut olarak PHP CL
 Bundled standard desi tariff now contains 5 October 2026 PDF reference; no manual installation needed for those rates. New date-covered operator tariff overrides it. The PDF excludes barem shipments; obtain separate official barem terms and rates before claiming exact low-price freight. Last-known reference does not prove later changes did not occur.
 
 For low-value original packages, the secondary barem table rechecked through 27 November 2026 is an estimate only; the faster rate is shown as a separate scenario, not automatically deducted. Obtain a current official barem reference for later dates. Invoices replace estimates when the existing scope and amount checks pass.
+
+## Canlıya otomatik yayın (covisca.com)
+
+`master`'a yapılan her push `.github/workflows/deploy.yml` ile canlıya gider:
+
+1. GitHub Actions PHP testlerini çalıştırır (HTTP sunucusu isteyen akış testleri hariç).
+2. `includes/`, `public_html/`, `scripts/` paketlenir ve SSH anahtarıyla (`DEPLOY_SSH_KEY` gizli değişkeni, sunucu parmak izi sabit) sunucuya gönderilir.
+3. Sunucuda `scripts/deploy/canli-guncelle.sh yayinla` çalışır:
+   - kod, `data/app.sqlite` (çevrimiçi yedek) ve `data/.enc-key` → `~/karfiyat-yedekler/<zaman>/` (son 10 tutulur)
+   - paket canlıdaki bir PHP dosyasını içermiyorsa durur (eski dalın canlıyı geri götürmesini engeller)
+   - testler ve canlı veritabanının kopyasında göç denemesi; üye, mağaza bağlantısı, ürün, sipariş, hakediş sayıları, maliyet toplamı ve şifreli bağlantı özeti değişirse durur
+   - `data/` hiç değiştirilmez; `includes/config.php` ve `public_html/.htaccess` canlıdaki kalır
+   - yayın sonrası ana sayfa, giriş ve tüm sayfalar 5xx için taranır; hata varsa önceki sürüme döner
+
+Elle: Actions → "Canlıya yayın (covisca.com)" → Run workflow. Elle geri dönüş (sunucuda):
+`bash ~/karfiyat-yayin/canli-guncelle.sh geri-al ~/karfiyat-yedekler/<zaman>`

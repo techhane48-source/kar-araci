@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [master]
   push:
-    branches: ['dev/profit-engine-phase-1']
+    branches: ['dev/profit-engine-phase-1', master]
 permissions:
   contents: read
 jobs:
