@@ -109,6 +109,8 @@
         '<small>%' + (o.margin != null ? o.margin.toFixed(1).replace('.', ',') : '—') + ' marj · %' + String(o.rate).replace('.', ',') + ' kom.' +
         (diff != null && Math.abs(diff) >= 0.01 ? ' · ' + (diff > 0 ? '+' : '') + fmt(diff) : '') + '</small>',
         cls + (best && best.i === i && item.cells.length > 1 ? ' kf-best' : ''));
+      const b = c.td.querySelector(':scope > .kf-badge');
+      if (b) b.title = 'Kargo ' + (o.cargo != null ? fmt(o.cargo) : '—') + (o.cargo_note ? ' (' + o.cargo_note + ')' : '') + ' · komisyon %' + String(o.rate).replace('.', ',');
     });
   }
 

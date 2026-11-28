@@ -295,10 +295,20 @@ function product_profit(array $product, ?float $price = null, ?float $rate = nul
     $price = $price ?? (float)$product['price'];
     product_validate_scenario($product,$price,$rate??(float)$product['rate']);
     $options = product_profit_options($product);
-    return calc_profit((float)$product['cost'],$price,(float)($product['cargo']??0),
+    // Ürün kartında kargo yoksa senaryo fiyatına göre tarifeden tahmin edilir (desi + barem); kargo 0 sayılmaz.
+    $cargo=(float)($product['cargo']??0);$cargoInfo=null;
+    if($cargo<=0&&!empty($product['user_id'])){
+        require_once __DIR__.'/scenario_cargo.php';
+        try{$cargoInfo=scenario_cargo($product,$price);}catch(Throwable $e){$cargoInfo=null;}
+        if($cargoInfo!==null)$cargo=$cargoInfo['amount'];
+    }
+    $r=calc_profit((float)$product['cost'],$price,$cargo,
         $rate ?? (float)$product['rate'],(float)($product['kdv']??20),
         (float)($product['extra_fee']??0),(float)($product['service_fee']??0),
         product_stopaj($product,$price),(float)($product['return_rate']??0),$options);
+    $r['cargo']=$cargo;
+    $r['cargo_source']=$cargoInfo['source']??((float)($product['cargo']??0)>0?'ürün kartı':'kargo bilinmiyor');
+    return $r;
 }
 function product_target_price(array $product, float $targetProfit, float $targetMargin): array
 {
