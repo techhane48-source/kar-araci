@@ -6,8 +6,13 @@ cp "$(dirname "$0")/oto-yayin.sh" "$DIR/oto-yayin.sh"
 command -v flock >/dev/null || { echo "flock yok"; exit 1; }
 command -v git >/dev/null || echo "(git yok, GitHub API kullanılacak)"
 LINE="*/2 * * * * bash $DIR/oto-yayin.sh >> $DIR/oto.log 2>&1"
-( crontab -l 2>/dev/null | grep -v 'oto-yayin.sh' ; echo "$LINE" ) | crontab -
-echo "Cron görevi:"; crontab -l | grep oto-yayin
+if command -v crontab >/dev/null; then
+  ( crontab -l 2>/dev/null | grep -v 'oto-yayin.sh' ; echo "$LINE" ) | crontab -
+  echo "Cron görevi:"; crontab -l | grep oto-yayin
+else
+  echo "crontab komutu yok (Hostinger paylaşımlı): hPanel → Gelişmiş → Cron İşleri'ne şu komutu 2 dakikada bir ekleyin:"
+  echo "  bash $DIR/oto-yayin.sh >> $DIR/oto.log 2>&1"
+fi
 # GitHub Actions için üretilen anahtar artık gerekmiyor: kaldır
 if [ -f ~/.ssh/github_deploy.pub ]; then
   grep -vF "$(cat ~/.ssh/github_deploy.pub)" ~/.ssh/authorized_keys > ~/.ssh/ak.tmp || true

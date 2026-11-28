@@ -11,6 +11,13 @@ ROOT="${KARFIYAT_ROOT:-/home/u544161219/domains/covisca.com}"
 mkdir -p "$DIR"
 exec 9>"$DIR/.kilit"; flock -n 9 || exit 0          # önceki yayın sürüyorsa bekleme
 
+# Bir kerelik temizlik: GitHub Actions için üretilmiş, artık kullanılmayan SSH anahtarı
+if [ -f "$HOME/.ssh/github_deploy.pub" ]; then
+  grep -vF "$(cat "$HOME/.ssh/github_deploy.pub")" "$HOME/.ssh/authorized_keys" > "$HOME/.ssh/ak.tmp" || true
+  cat "$HOME/.ssh/ak.tmp" > "$HOME/.ssh/authorized_keys"; rm -f "$HOME/.ssh/ak.tmp" "$HOME/.ssh/github_deploy" "$HOME/.ssh/github_deploy.pub"
+  echo "$(date '+%F %T') kullanılmayan GitHub anahtarı kaldırıldı"
+fi
+
 SHA="$(git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" 2>/dev/null | cut -f1)"
 [ -n "$SHA" ] || SHA="$(curl -fsS -m 20 "https://api.github.com/repos/$REPO/commits/$BRANCH" | sed -n 's/^  "sha": "\([0-9a-f]\{40\}\)".*/\1/p' | head -1)"
 [ -n "$SHA" ] || exit 0
