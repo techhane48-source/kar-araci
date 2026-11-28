@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/api_tokens.php';
 
 $u = require_login();
 $error = '';
@@ -26,6 +27,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([password_hash($new, PASSWORD_DEFAULT), $u['id']]);
                 $ok = 'Şifre güncellendi.';
             }
+        } elseif ($action === 'eklenti_anahtar') {
+            $_SESSION['new_api_token'] = api_token_create((int)$u['id'], 'Chrome eklentisi');
+            $ok = 'Eklenti anahtarı oluşturuldu. Aşağıdan kopyalayın; bir daha gösterilmeyecek.';
+        } elseif ($action === 'eklenti_sil') {
+            api_token_delete((int)$u['id'], (int)($_POST['id'] ?? 0));
+            $ok = 'Anahtar silindi; bu anahtarı kullanan eklenti artık bağlanamaz.';
         } elseif ($action === '2fa_setup') {
             // 2FA sırrı üret (henüz aktifleştirilmez)
             $secret = totp_base32_encode(random_bytes(20));
@@ -158,6 +165,24 @@ require __DIR__ . '/../includes/header.php';
         <div class="kpi"><div class="k-label">Ödenen</div><div class="k-value pos"><?= tl((float)$ps['paid']) ?></div></div>
       </div>
       <div class="hint">Hakedişler, yönlendirdiğin kullanıcı Pro aboneliği yaptığında kayda geçer ve onaylandığında ödenir.</div>
+    </div>
+
+    <?php $newToken = $_SESSION['new_api_token'] ?? null; unset($_SESSION['new_api_token']); $tokens = api_tokens_list((int)$u['id']);
+          $apiUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/api-eklenti.php'; ?>
+    <div class="card" id="eklenti">
+      <h2>Chrome eklentisi</h2>
+      <p class="hint" style="margin-bottom:12px">Eklenti, Trendyol Satıcı Paneli'ndeki komisyon tarifesi, Plus, avantajlı etiket ve flaş sayfalarında her fiyat seçeneğinin altına net kârını yazar (katalogdaki maliyet ve ayarlarla). Eklentinin seçeneklerine aşağıdaki adresi ve anahtarı girin.</p>
+      <div class="row"><label>Sunucu adresi</label><input type="text" readonly value="<?= h($apiUrl) ?>" onclick="this.select()"></div>
+      <?php if ($newToken): ?>
+        <div class="row"><label>Erişim anahtarı (yalnız şimdi görünür)</label><input type="text" readonly value="<?= h($newToken) ?>" onclick="this.select()"></div>
+      <?php endif; ?>
+      <?php foreach ($tokens as $t): ?>
+        <div class="row" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <span class="hint"><?= h($t['label']) ?> · oluşturuldu <?= date('d.m.Y H:i', (int)$t['created_at']) ?> · son kullanım <?= $t['last_used_at'] ? date('d.m.Y H:i', (int)$t['last_used_at']) : '—' ?></span>
+          <form method="post" onsubmit="return confirm('Anahtar silinsin mi?')"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="action" value="eklenti_sil"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button type="submit" class="btn-ghost">Sil</button></form>
+        </div>
+      <?php endforeach; ?>
+      <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="action" value="eklenti_anahtar"><button type="submit" class="btn-primary">Yeni anahtar oluştur</button></form>
     </div>
   </div>
 </div>
