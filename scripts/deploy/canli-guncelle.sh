@@ -111,11 +111,11 @@ yayinla)
   for t in "$STAGE"/scripts/test-*.php; do
     [ -f "$t" ] || continue
     n="$(basename "$t" .php)"
-    case "$n" in test-akislar|test-backup-restore|test-toplu-analiz) continue;; esac   # HTTP sunucusu / canlı dosya gerektirenler
+    case "$n" in test-akislar|test-backup-restore|test-toplu-analiz|test-release-preflight) continue;; esac   # HTTP sunucusu / alt süreç / ortam gerektirenler (GitHub Actions'ta çalışır)
     if out="$(cd "$STAGE" && KARFIYAT_DB="$BK/test-$n.sqlite" timeout 120 "$PHP" "scripts/$n.php" 2>&1)"; then
       echo "   ✓ $n: $(printf '%s' "$out" | tail -1)"
     else
-      echo "   ✗ $n"; printf '%s\n' "$out" | grep -E '✗|FAIL|Fatal|Error' | head -5 | sed 's/^/       /'; TFAIL="$TFAIL $n"
+      echo "   ✗ $n"; printf '%s\n' "$out" | grep -E '✗|FAIL|Fatal|Error|Warning' | head -5 | sed 's/^/       /'; printf '%s\n' "$out" | tail -4 | sed 's/^/       | /'; TFAIL="$TFAIL $n"
     fi
     rm -f "$BK/test-$n.sqlite"
   done
