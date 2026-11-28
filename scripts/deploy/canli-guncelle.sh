@@ -153,6 +153,7 @@ yayinla)
   # Tüm sayfalar: oturumsuz istek yönlendirme/uyarı dönebilir ama sunucu hatası (5xx) ya da yanıtsızlık olmamalı
   BAD=0; N=0
   for f in "$ROOT"/public_html/*.php; do
+    case "$(basename "$f")" in cikis.php|*tetik*|iyzico-callback.php|api-*.php) continue;; esac   # yan etkili uçlar taranmaz
     p="/$(basename "$f")"; c="$(http_code "$SITE$p")"; N=$((N+1))
     case "$c" in 5*|000) echo "   $p → $c"; FAIL="$FAIL $p=$c"; BAD=$((BAD+1));; esac
   done

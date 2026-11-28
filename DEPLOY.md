@@ -100,11 +100,10 @@ For low-value original packages, the secondary barem table rechecked through 27 
 
 ## Canlıya otomatik yayın (covisca.com)
 
-`master`'a yapılan her push, GitHub Actions testleri geçince birkaç dakika içinde canlıya çıkar:
+`master`'a yapılan her push en geç 2 dakika içinde canlıya çıkar:
 
-- "Test ve canlıya yayın" iş akışı testlerden sonra `https://covisca.com/yayin-tetik.php`'yi çağırır; sunucu
-  `~/karfiyat-yayin/oto-yayin.sh`'ı arka planda başlatır (gizli anahtar yok: betik yalnız GitHub'daki master'ı yayınlar).
-- İsteğe bağlı yedek yol: hPanel → Cron İşleri'nde aynı betik 2 dakikada bir (paylaşımlı hostingde `crontab` komutu yok).
+- Hostinger paylaşımlı hostingde web PHP'si komut çalıştıramıyor (exec kapalı) ve `crontab` komutu yok; bu yüzden
+  zamanlama hPanel → Gelişmiş → Cron İşleri'nden: `bash /home/u544161219/karfiyat-yayin/oto-yayin.sh >> /home/u544161219/karfiyat-yayin/oto.log 2>&1`, `*/2 * * * *`.
 - Sunucuda cron (`*/2 * * * *`) `~/karfiyat-yayin/oto-yayin.sh`'ı çalıştırır. Betik GitHub'daki master'ın son commit'ine bakar
   (repo herkese açık, gizli anahtar gerekmez), yeni commit varsa kaynağı indirip paketler ve o commit'teki
   `scripts/deploy/canli-guncelle.sh yayinla` ile yayınlar. Kayıt: `~/karfiyat-yayin/oto.log`.

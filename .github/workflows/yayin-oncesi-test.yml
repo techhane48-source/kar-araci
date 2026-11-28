@@ -1,7 +1,7 @@
-name: Test ve canlıya yayın
+name: Yayın öncesi testler
 
-# master'a her push'ta testler; geçerse covisca.com/yayin-tetik.php çağrılır ve sunucu master'ı çekip yayınlar
-# (scripts/deploy/oto-yayin.sh → canli-guncelle.sh: yedek → test → deneme → yayın → kontrol → gerekirse geri dönüş).
+# master'a her push'ta testler. Yayını sunucu yapar: hPanel Cron İşleri'nde 2 dakikada bir çalışan
+# scripts/deploy/oto-yayin.sh master'ı çeker ve canli-guncelle.sh ile yayınlar.
 on:
   push:
     branches: [master]
@@ -38,11 +38,3 @@ jobs:
             fi
           done
           [ -z "$fail" ] || exit 1
-
-      - name: Canlıya yayını tetikle
-        if: github.ref == 'refs/heads/master'
-        run: |
-          # Sunucu GitHub'daki master'ı kendisi çeker ve yayınlar (yedek → test → deneme → yayın → kontrol → gerekirse geri dönüş)
-          code=$(curl -s -o /tmp/yanit -w '%{http_code}' -X POST -m 30 https://covisca.com/yayin-tetik.php || true)
-          echo "yanıt $code: $(cat /tmp/yanit 2>/dev/null)"
-          case "$code" in 202|429) ;; *) echo "::warning::tetikleme yanıtı $code — sunucudaki zamanlanmış kontrol yine de yayınlar";; esac
