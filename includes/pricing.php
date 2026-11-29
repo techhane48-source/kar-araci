@@ -63,13 +63,19 @@ final class Pricing
             $netVat = 0;
         }
 
-        $withholding = array_key_exists('withholding_micro', $in)
-            ? $in['withholding_micro']
-            : intdiv($netSale * ($in['withholding_bp'] ?? 0), self::RATE);
+        if (array_key_exists('withholding_micro', $in)) {
+            $withholding = $in['withholding_micro'];                 // fixed stopaj (calc_price fixed_stopaj)
+        } else {
+            $withholding = intdiv($netSale * ($in['withholding_bp'] ?? 0), self::RATE); // stopajRate % on VAT-exclusive sale
+        }
 
+        // return_loss_micro: explicit loss; OR return_rate_bp applied to price (calc_price returnRate parity).
+        $returnLoss = array_key_exists('return_loss_micro', $in)
+            ? $in['return_loss_micro']
+            : intdiv($priceMicro * ($in['return_rate_bp'] ?? 0), self::RATE);
         $profit = $priceMicro - $in['cost_micro'] - $commission - $serviceFee
             - $shipping - ($in['other_micro'] ?? 0) - $extra - $netVat - $withholding
-            - ($in['return_loss_micro'] ?? 0);
+            - $returnLoss;
 
         return [
             'price_micro' => $priceMicro,

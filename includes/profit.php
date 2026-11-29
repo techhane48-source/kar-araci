@@ -151,14 +151,32 @@ function calc_price(float $cost, float $cargo, float $rate, float $kdvRate = 20.
         if(!is_finite($v)||$v<0||$v>100)throw new InvalidArgumentException('KDV oranı geçersiz.');
         return $v/(100+$v);
     };
+    // Single pricing core: Pricing::solvePrice on integer micro-TL.
+    require_once __DIR__ . '/pricing.php';
+    $micro = static fn(float $v): int => (int)round($v * Pricing::SCALE);
+    $bp = static function (string $key) use ($options, $kdvRate): int {
+        $default=in_array($key,['sale_vat','cost_vat'],true)?$kdvRate:20.0;
+        $v=(float)($options[$key]??$default);
+        if(!is_finite($v)||$v<0||$v>100)throw new InvalidArgumentException('KDV oranı geçersiz.');
+        return (int)round($v*100);
+    };
     try{
-        $a=$vf('sale_vat')-$rate/100*$vf('commission_vat');
-        $b=$cost*$vf('cost_vat')+$cargo*$vf('cargo_vat')+$extraFee*$vf('extra_vat')+$serviceFee*$vf('service_vat');
+        $pin=[
+            'cost_micro'=>$micro($cost),'commission_bp'=>(int)round($rate*100),
+            'shipping_micro'=>$micro($cargo),'sale_vat_bp'=>(int)round($saleVat*100),
+            'cost_vat_bp'=>$bp('cost_vat'),'commission_vat_bp'=>$bp('commission_vat'),
+            'cargo_vat_bp'=>$bp('cargo_vat'),'extra_vat_bp'=>$bp('extra_vat'),'service_vat_bp'=>$bp('service_vat'),
+            'service_fee_micro'=>$micro($serviceFee),'extra_fee_micro'=>$micro($extraFee),
+            'withholding_bp'=>(int)round($stopajRate*100),'return_rate_bp'=>(int)round($returnRate*100),
+            'allow_negative_vat'=>!empty($options['allow_negative_vat']),
+        ];
+        if(isset($options['fixed_stopaj']))$pin['withholding_micro']=$micro((float)$options['fixed_stopaj']);
     }catch(InvalidArgumentException $e){return $failure($e->getMessage());}
-    $breakpoint=(!($options['allow_negative_vat']??false)&&$a>0)?$b/$a:null;
-    $cents=minimum_price_cents($f,$breakpoint);
-    if($cents===null)return $failure('Hedef kâr geçerli fiyat aralığında ulaşılamıyor.');
-    $P=$cents/100.0;
+    $targetMarginBp=$targetMargin>0?(int)round($targetMargin*100):null;
+    $priceMicro=Pricing::solvePrice($pin,$micro($targetProfit),$targetMarginBp);
+    if($priceMicro===null)return $failure('Hedef kâr geçerli fiyat aralığında ulaşılamıyor.');
+    $cents=intdiv($priceMicro,Pricing::KURUS_MICRO); // kuruş
+    $P=$priceMicro/Pricing::SCALE; // TL
 
     $r = calc_profit($cost, $P, $cargo, $rate, $kdvRate, $extraFee, $serviceFee, (isset($options['fixed_stopaj']) ? (float)$options['fixed_stopaj'] : auto_stopaj($P, $saleVat, $stopajRate)), $returnRate, $options);
 
