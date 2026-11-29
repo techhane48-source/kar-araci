@@ -40,19 +40,29 @@ final class Pricing
      */
     public static function calculate(array $in, int $priceMicro): array
     {
-        $saleVat = self::vatPart($priceMicro, $in['sale_vat_bp']);
+        // sale_vat: explicit total (order summation) OR VAT part of price at sale_vat_bp.
+        $saleVat = array_key_exists('sale_vat_micro', $in)
+            ? $in['sale_vat_micro']
+            : self::vatPart($priceMicro, $in['sale_vat_bp']);
         $netSale = $priceMicro - $saleVat;
-        $commission = intdiv($priceMicro * $in['commission_bp'], self::RATE);
-        $serviceFee = $in['service_fee_micro'];
+        // commission: explicit total (order commission_override / line sum) OR price * commission_bp.
+        $commission = array_key_exists('commission_micro', $in)
+            ? $in['commission_micro']
+            : intdiv($priceMicro * ($in['commission_bp'] ?? 0), self::RATE);
+        $serviceFee = $in['service_fee_micro'] ?? 0;
         $shipping = !empty($in['buyer_pays_shipping']) ? 0 : $in['shipping_micro'];
         $extra = $in['extra_fee_micro'] ?? 0;
+        $cost = $in['cost_micro'];
+        $costVat = array_key_exists('cost_vat_micro', $in)
+            ? $in['cost_vat_micro']
+            : self::vatPart($cost, $in['cost_vat_bp'] ?? 0);
 
         $commissionVatBp = $in['commission_vat_bp'] ?? self::COMMISSION_VAT_BP;
         $cargoVatBp = $in['cargo_vat_bp'] ?? self::COMMISSION_VAT_BP;
         $extraVatBp = $in['extra_vat_bp'] ?? self::COMMISSION_VAT_BP;
         $serviceVatBp = $in['service_vat_bp'] ?? self::COMMISSION_VAT_BP;
 
-        $deductible = self::vatPart($in['cost_micro'], $in['cost_vat_bp'])
+        $deductible = $costVat
             + self::vatPart($shipping, $cargoVatBp)
             + self::vatPart($commission, $commissionVatBp)
             + self::vatPart($serviceFee, $serviceVatBp)
@@ -73,7 +83,7 @@ final class Pricing
         $returnLoss = array_key_exists('return_loss_micro', $in)
             ? $in['return_loss_micro']
             : intdiv($priceMicro * ($in['return_rate_bp'] ?? 0), self::RATE);
-        $profit = $priceMicro - $in['cost_micro'] - $commission - $serviceFee
+        $profit = $priceMicro - $cost - $commission - $serviceFee
             - $shipping - ($in['other_micro'] ?? 0) - $extra - $netVat - $withholding
             - $returnLoss;
 

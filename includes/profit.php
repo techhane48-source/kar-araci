@@ -274,11 +274,23 @@ function calc_order_profit(array $order, array $byBarcode): array
     if (!is_finite($sum)||!is_finite($cost)||!is_finite($cargo)||abs($sum-$sale)>0.05) return $fail('Paket ve satır toplamları uyuşmuyor.');
     if($commissionOverride)$commission=(float)$order['commission_override'];
     $service=trendyol_service_fee();
-    $netVat=max(0.0,$saleVat-$costVat-($commission+$cargo+$service)/6);
     $impairment=(float)($order['partial_inventory_loss']??0);
     if(!is_finite($impairment)||$impairment<0)return $fail('İade stok kaybı geçersiz.');
     $cost+=$impairment; // Gross impairment once; no new purchase VAT credit.
-    $profit=$sale-$cost-$cargo-$commission-$service-$stopaj-$netVat;
+    // Final net-VAT + profit via single integer pricing core. Line summation + overrides + fail above are preserved.
+    require_once __DIR__ . '/pricing.php';
+    $micro = static fn(float $v): int => (int)round($v * Pricing::SCALE);
+    $pr = Pricing::calculate([
+        'cost_micro'=>$micro($cost), 'commission_bp'=>0, 'commission_micro'=>$micro($commission),
+        'shipping_micro'=>$micro($cargo), 'sale_vat_bp'=>0, 'sale_vat_micro'=>$micro($saleVat),
+        'cost_vat_bp'=>0, 'cost_vat_micro'=>$micro($costVat), 'service_fee_micro'=>$micro($service),
+        'withholding_micro'=>$micro($stopaj), 'extra_fee_micro'=>0, 'other_micro'=>0,
+        'commission_vat_bp'=>Pricing::COMMISSION_VAT_BP, 'cargo_vat_bp'=>Pricing::COMMISSION_VAT_BP,
+        'service_vat_bp'=>Pricing::COMMISSION_VAT_BP, 'extra_vat_bp'=>Pricing::COMMISSION_VAT_BP,
+        'allow_negative_vat'=>false,
+    ], $micro($sale));
+    $netVat=$pr['net_vat_micro']/Pricing::SCALE;
+    $profit=$pr['profit_micro']/Pricing::SCALE;
     return ['ok'=>true,'estimated'=>true,'sale'=>$sale,'cost'=>$cost,'cargo'=>$cargo,'cargo_source'=>$cargoSource,'profit'=>$profit,'cost_source'=>$catalogCostUsed?'Katalog maliyeti (sipariş anı kaydı yok)':'Sipariş anı maliyeti',
         'margin'=>$profit/$sale*100,'ratio'=>$profit/$cost*100,'commission'=>$commission,'commission_source'=>$commissionSource,
         'service_fee'=>$service,'stopaj'=>$stopaj,'net_kdv'=>$netVat,'extra_fee'=>0.0,'return_loss'=>0.0];
