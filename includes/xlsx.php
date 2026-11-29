@@ -178,7 +178,7 @@ function xlsx_write_maliyet(array $products, string $path): void {
                 $sheet .= '<c r="' . $L . $r . '"><v>' . $v . '</v></c>';
             } else {
                 // float
-                $sheet .= '<c r="' . $L . $r . '"><v>' . rtrim(rtrim(sprintf('%.10g', $v), '0'), '.') . '</v></c>';
+                $sheet .= '<c r="' . $L . $r . '"><v>' . rtrim(rtrim(sprintf('%.10F', $v), '0'), '.') . '</v></c>';
             }
         }
         $sheet .= '</row>';

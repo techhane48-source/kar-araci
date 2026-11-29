@@ -1,0 +1,98 @@
+[
+  {
+    "id": "calc-717-74",
+    "kind": "calc",
+    "input": {"price":"717,74","cost":"400","commissionRate":"19","shipping":"65","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1"},
+    "expect": {"profit":"80.00","commission":"136.37","netVat":"17.20","withholding":"5.98","margin":"11.15","markup":"20.00"}
+  },
+  {
+    "id": "target-250-vat20",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1788.85","profit":"250.00","netVat":"52.98","withholding":"14.91","commission":"357.77"}
+  },
+  {
+    "id": "target-250-vat10",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"10","costVatRate":"10","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1723.58","profit":"250.01","netVat":"0.00","withholding":"15.67","commission":"344.72"}
+  },
+  {
+    "id": "target-250-vat1",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"1","costVatRate":"1","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1725.35","profit":"250.01","netVat":"0.00","withholding":"17.08","commission":"345.07"}
+  },
+  {
+    "id": "target-250-vat0",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"0","costVatRate":"0","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1725.56","profit":"250.00","netVat":"0.00","withholding":"17.26","commission":"345.11"}
+  },
+  {
+    "id": "target-250-comm23-5",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"23,5","shipping":"100","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1871.78","profit":"250.00","netVat":"53.12","withholding":"15.60","commission":"439.87"}
+  },
+  {
+    "id": "target-250-sameday-599",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"20","costVatRate":"20","serviceFee":"5,99","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1779.74","profit":"250.00","netVat":"52.97","withholding":"14.83","commission":"355.95"}
+  },
+  {
+    "id": "target-250-buyer-shipping",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","buyerPaysShipping":true,"saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"250"},
+    "expect": {"price":"1662.27","profit":"250.00","netVat":"52.77","withholding":"13.85","commission":"332.45"}
+  },
+  {
+    "id": "breakeven-717-74",
+    "kind": "breakEven",
+    "input": {"cost":"400","commissionRate":"19","shipping":"65","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1"},
+    "expect": {"price":"597.74","profit":"0.00","netVat":"1.00","withholding":"4.98","commission":"113.57"}
+  },
+  {
+    "id": "discount-10-717-74",
+    "kind": "calc",
+    "input": {"price":"645,966","cost":"400","commissionRate":"19","shipping":"65","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1"},
+    "expect": {"profit":"32.15","displayPrice":"645.97"}
+  },
+  {
+    "id": "negative-vat-sale0-cost20",
+    "kind": "targetProfit",
+    "input": {"cost":"1000","commissionRate":"20","shipping":"100","saleVatRate":"0","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","allowNegativeVat":true,"targetProfit":"250"},
+    "expect": {"price":"1430.36","profit":"250.00","netVat":"-233.21","withholding":"14.30","commission":"286.07"}
+  },
+  {
+    "id": "target-margin-20",
+    "kind": "targetMargin",
+    "input": {"cost":"400","commissionRate":"19","shipping":"65","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetMargin":"20"},
+    "expect": {"price":"853.92","profit":"170.79","margin":"20.00","netVat":"35.58","withholding":"7.12","commission":"162.24"}
+  },
+  {
+    "id": "target-80-comm0",
+    "kind": "targetProfit",
+    "input": {"cost":"400","commissionRate":"0","shipping":"65","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"80"},
+    "expect": {"price":"579.99","profit":"80.00","netVat":"16.97","withholding":"4.83","commission":"0.00"}
+  },
+  {
+    "id": "target-100-zero-cost",
+    "kind": "targetProfit",
+    "input": {"cost":"0","commissionRate":"20","shipping":"0","saleVatRate":"20","costVatRate":"20","serviceFee":"0","withholdingRate":"1","targetProfit":"100"},
+    "expect": {"price":"151.90","profit":"100.00","netVat":"20.25","withholding":"1.27","commission":"30.38"}
+  },
+  {
+    "id": "target-20-lowprice",
+    "kind": "targetProfit",
+    "input": {"cost":"100","commissionRate":"20","shipping":"30","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"20"},
+    "expect": {"price":"211.64","profit":"20.00","netVat":"4.35","withholding":"1.76","commission":"42.33"}
+  },
+  {
+    "id": "unreachable-comm100",
+    "kind": "unreachable",
+    "input": {"cost":"100","commissionRate":"100","shipping":"10","saleVatRate":"20","costVatRate":"20","serviceFee":"13,19","withholdingRate":"1","targetProfit":"10"},
+    "expect": null
+  }
+]

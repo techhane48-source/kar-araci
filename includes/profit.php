@@ -12,9 +12,12 @@ function calc_profit(float $cost, float $price, float $cargo, float $rate, float
     $returnLoss = $price * ($returnRate / 100);   // iade oranı kadar satış tutarı kaybı (tutucu tahmin)
     // Net KDV (Melontik modeli) = Satış KDV − Maliyet KDV − Komisyon KDV − Kargo KDV − Hizmet KDV.
     // Stopaj ayrı bir tevkifat kalemidir, KDV tabanına girmez. Negatif çıkarsa 0 alınır (floor).
-    // Legacy callers use the common KDV rate; explicit options override each leg.
+    // Sale/purchase VAT default to the common KDV rate; explicit options override.
+    // Commission, cargo, extra and service-fee VAT is always %20 (Trendyol/Melontik model)
+    // unless explicitly overridden per leg. Only sale_vat/cost_vat follow the product rate.
     $vat = static function (float $amount, string $key) use ($options, $kdvRate): float {
-        $rate = (float)($options[$key] ?? $kdvRate);
+        $default = in_array($key, ['sale_vat', 'cost_vat'], true) ? $kdvRate : 20.0;
+        $rate = (float)($options[$key] ?? $default);
         if (!is_finite($rate) || $rate < 0 || $rate > 100) {
             throw new InvalidArgumentException('Geçersiz KDV oranı: ' . $key);
         }
@@ -122,7 +125,8 @@ function calc_price(float $cost, float $cargo, float $rate, float $kdvRate = 20.
     if(isset($options['fixed_stopaj'])&&(!is_numeric($options['fixed_stopaj'])||!is_finite((float)$options['fixed_stopaj'])||(float)$options['fixed_stopaj']<0))
         return $failure('Stopaj tutarı geçersiz.');
     $vf=static function(string $key)use($options,$kdvRate):float{
-        $v=(float)($options[$key]??$kdvRate);
+        $default=in_array($key,['sale_vat','cost_vat'],true)?$kdvRate:20.0;
+        $v=(float)($options[$key]??$default);
         if(!is_finite($v)||$v<0||$v>100)throw new InvalidArgumentException('KDV oranı geçersiz.');
         return $v/(100+$v);
     };
