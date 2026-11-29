@@ -120,22 +120,8 @@ function calc_price(float $cost, float $cargo, float $rate, float $kdvRate = 20.
                     float $returnRate = 0.0, float $targetProfit = 0.0, float $targetMargin = 0.0, array $options = []): array
 {
     $saleVat = (float)($options['sale_vat'] ?? $kdvRate);
-    $profitAt = static function (float $P) use ($cost, $cargo, $rate, $kdvRate, $extraFee, $serviceFee, $stopajRate, $returnRate, $saleVat, $options): float {
-        return calc_profit($cost, $P, $cargo, $rate, $kdvRate, $extraFee, $serviceFee,
-            (isset($options['fixed_stopaj']) ? (float)$options['fixed_stopaj'] : auto_stopaj($P, $saleVat, $stopajRate)), $returnRate, $options)['profit'];
-    };
 
-    $f = $targetMargin > 0
-        ? (function (float $P) use ($profitAt, $targetMargin): float {
-            return $profitAt($P) - $P * $targetMargin / 100;
-        })
-        : (function (float $P) use ($profitAt, $targetProfit): float {
-            return $profitAt($P) - $targetProfit;
-        });
-
-    // With a zero VAT floor, the objective is piecewise linear and may peak
-    // at the VAT breakpoint. Searching only a large upper bound can miss a
-    // feasible low-price interval. Solve over integer kuruş, not display rounding.
+    // Pricing::solvePrice handles the VAT-floor breakpoint + integer kuruş search.
     $failure = static fn(string $msg):array => ['ok'=>false,'error'=>$msg,
         'price'=>0.0,'profit'=>0.0,'margin'=>0.0,'ratio'=>0.0,'commission'=>0.0,
         'net_kdv'=>0.0,'service_fee'=>$serviceFee,'stopaj'=>0.0,'cargo'=>$cargo,'extra_fee'=>$extraFee,'return_loss'=>0.0];
@@ -145,12 +131,6 @@ function calc_price(float $cost, float $cargo, float $rate, float $kdvRate = 20.
         if($v>100)return $failure('Oran 0–100 arasında olmalı.');
     if(isset($options['fixed_stopaj'])&&(!is_numeric($options['fixed_stopaj'])||!is_finite((float)$options['fixed_stopaj'])||(float)$options['fixed_stopaj']<0))
         return $failure('Stopaj tutarı geçersiz.');
-    $vf=static function(string $key)use($options,$kdvRate):float{
-        $default=in_array($key,['sale_vat','cost_vat'],true)?$kdvRate:20.0;
-        $v=(float)($options[$key]??$default);
-        if(!is_finite($v)||$v<0||$v>100)throw new InvalidArgumentException('KDV oranı geçersiz.');
-        return $v/(100+$v);
-    };
     // Single pricing core: Pricing::solvePrice on integer micro-TL.
     require_once __DIR__ . '/pricing.php';
     $micro = static fn(float $v): int => (int)round($v * Pricing::SCALE);
