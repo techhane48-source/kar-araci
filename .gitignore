@@ -2,4 +2,8 @@ crawler/node_modules/
 data/app.sqlite
 data/.enc-key
 *.zip
- maybe
+maybe
+data/trendyol-rate/
+ck.txt
+giris_out*.html
+scripts/seed-admin.php
