@@ -8,26 +8,47 @@ declare(strict_types=1);
  */
 function calc_profit(float $cost, float $price, float $cargo, float $rate, float $kdvRate = 20.0, float $extraFee = 0.0, float $serviceFee = 0.0, float $stopaj = 0.0, float $returnRate = 0.0, array $options = []): array
 {
-    $commission = $price * ($rate / 100);
-    $returnLoss = $price * ($returnRate / 100);   // iade oranı kadar satış tutarı kaybı (tutucu tahmin)
-    // Net KDV (Melontik modeli) = Satış KDV − Maliyet KDV − Komisyon KDV − Kargo KDV − Hizmet KDV.
-    // Stopaj ayrı bir tevkifat kalemidir, KDV tabanına girmez. Negatif çıkarsa 0 alınır (floor).
-    // Sale/purchase VAT default to the common KDV rate; explicit options override.
-    // Commission, cargo, extra and service-fee VAT is always %20 (Trendyol/Melontik model)
-    // unless explicitly overridden per leg. Only sale_vat/cost_vat follow the product rate.
-    $vat = static function (float $amount, string $key) use ($options, $kdvRate): float {
-        $default = in_array($key, ['sale_vat', 'cost_vat'], true) ? $kdvRate : 20.0;
-        $rate = (float)($options[$key] ?? $default);
-        if (!is_finite($rate) || $rate < 0 || $rate > 100) {
+    // Single source of truth: integer pricing core. Signature + output keys preserved.
+    require_once __DIR__ . '/pricing.php';
+    $micro = static fn(float $v): int => (int)round($v * Pricing::SCALE);
+    $checkVat = static function (float $v, string $key): void {
+        if (!is_finite($v) || $v < 0.0 || $v > 100.0) {
             throw new InvalidArgumentException('Geçersiz KDV oranı: ' . $key);
         }
-        return $amount * $rate / (100 + $rate);
     };
-    $netKdv = $vat($price, 'sale_vat') - $vat($cost, 'cost_vat')
-        - $vat($commission, 'commission_vat') - $vat($cargo, 'cargo_vat')
-        - $vat($extraFee, 'extra_vat') - $vat($serviceFee, 'service_vat');
-    if (!($options['allow_negative_vat'] ?? false) && $netKdv < 0) $netKdv = 0.0;
-    $profit = $price - $cost - $commission - $cargo - $extraFee - $serviceFee - $stopaj - $netKdv - $returnLoss;
+    $saleVat = (float)($options['sale_vat'] ?? $kdvRate);
+    $costVat = (float)($options['cost_vat'] ?? $kdvRate);
+    $checkVat($saleVat, 'sale_vat');
+    $checkVat($costVat, 'cost_vat');
+    $bp = static function (string $key) use ($options, $checkVat): int {
+        $v = (float)($options[$key] ?? 20.0);
+        $checkVat($v, $key);
+        return (int)round($v * 100);
+    };
+    $priceMicro = $micro($price);
+    $returnLossMicro = $micro($price * $returnRate / 100.0);
+    $in = [
+        'cost_micro' => $micro($cost),
+        'commission_bp' => (int)round($rate * 100),
+        'shipping_micro' => $micro($cargo),
+        'sale_vat_bp' => (int)round($saleVat * 100),
+        'cost_vat_bp' => (int)round($costVat * 100),
+        'commission_vat_bp' => $bp('commission_vat'),
+        'cargo_vat_bp' => $bp('cargo_vat'),
+        'extra_vat_bp' => $bp('extra_vat'),
+        'service_vat_bp' => $bp('service_vat'),
+        'service_fee_micro' => $micro($serviceFee),
+        'extra_fee_micro' => $micro($extraFee),
+        'withholding_micro' => $micro($stopaj),
+        'return_loss_micro' => $returnLossMicro,
+        'allow_negative_vat' => !empty($options['allow_negative_vat']),
+    ];
+    $r = Pricing::calculate($in, $priceMicro);
+    $s = Pricing::SCALE;
+    $commission = (float)($r['commission_micro'] / $s);
+    $netKdv = (float)($r['net_vat_micro'] / $s);
+    $profit = (float)($r['profit_micro'] / $s);
+    $returnLoss = (float)($returnLossMicro / $s);
     $margin = $price > 0 ? ($profit / $price) * 100 : 0.0;   // kâr marjı = kâr / satış
     $ratio = $cost > 0 ? ($profit / $cost) * 100 : 0.0;      // kâr oranı = kâr / maliyet
     return [

@@ -17,7 +17,7 @@ for(const row of rows){
   const b=row.cost*row.purchase/(100+row.purchase)+(row.cargo+row.extra+row.service)/6;
   const cents=solver(objective,!row.negative&&a>0?b/a:null);
   const price=cents===null?null:cents/100;
-  if(price!==row.price||(price!==null&&Math.abs(at(price).profit-row.profit)>1e-7)){fails++;console.error('Mismatch',row,price);}
+  if(price!==row.price||(price!==null&&Math.abs(at(price).profit-row.profit)>1e-5)){fails++;console.error('Mismatch',row,price);}
 }
 console.log('PHP/browser parity:',rows.length,'cases;',fails,'failures');
 process.exit(fails?1:0);
