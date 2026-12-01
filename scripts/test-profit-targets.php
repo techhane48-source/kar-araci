@@ -15,6 +15,8 @@ $tests['tenant isolation']=target_rules($db,2)===[];
 $tests['market isolation']=target_for_product($rules,array_replace($p,['marketplace'=>'n11']))===null;
 $s=target_suggestion($p,$rule);
 $tests['minimum cent target']=$s['price']!==null&&product_profit($p,$s['price'])['profit']>=50-1e-8&&product_profit($p,$s['price']-.01)['profit']<50;
+$missingCargo=target_suggestion(array_replace($p,['cargo'=>0]),$rule);
+$tests['missing fixed freight withholds target price']=$missingCargo['price']===null&&str_contains($missingCargo['state'],'kargo');
 $tests['no price writes']=(float)$db->query("SELECT price FROM products WHERE user_id=1")->fetchColumn()===200.0;
 $schema=analysis_schema(['Barkod','Fiyat'],'bulk');
 $r=analysis_row($schema,['001',(string)$s['price']],['001'=>$p],'bulk',$rules);

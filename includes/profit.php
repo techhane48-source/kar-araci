@@ -351,6 +351,13 @@ function product_profit(array $product, ?float $price = null, ?float $rate = nul
 }
 function product_target_price(array $product, float $targetProfit, float $targetMargin): array
 {
+    // A zero stored charge on a synced item means no configured fixed charge.
+    // The tariff can change across price bands, so a quote at today's price
+    // cannot be used as a constant while solving for a different price.
+    if (($product['marketplace'] ?? '') === 'trendyol' && !empty($product['barcode'])
+        && (float)($product['cargo'] ?? 0) <= 0) {
+        return ['ok' => false, 'error' => 'Hedef fiyat için sabit kargo tutarı eksik.'];
+    }
     $options=product_profit_options($product);
     $mode=$product['stopaj_mode']??'legacy';
     if ($mode==='manual' || ($mode==='legacy' && ($product['marketplace']??'trendyol')!=='trendyol'))
