@@ -4,8 +4,8 @@ require_once __DIR__ . '/../includes/trendyol.php';
 $fixture = [[
     'title'=>'Fon perde', 'category'=>['name'=>'Ev Tekstili'], 'brand'=>['name'=>'Test'],
     'variants'=>[
-        ['barcode'=>'001','price'=>['salePrice'=>500,'listPrice'=>600],'stock'=>['quantity'=>0],'vatRate'=>0,'commission'=>19],
-        ['barcode'=>'002','price'=>['salePrice'=>750],'stock'=>[],'vatRate'=>20],
+        ['barcode'=>'001','price'=>['salePrice'=>500,'listPrice'=>600],'stock'=>['quantity'=>0],'vatRate'=>0,'commission'=>19,'dimensionalWeight'=>2.5],
+        ['barcode'=>'002','price'=>['salePrice'=>750],'stock'=>[],'vatRate'=>20,'commission'=>'invalid','dimensionalWeight'=>0],
     ],
 ]];
 $r=TrendyolClient::normalizeApprovedContent($fixture);
@@ -16,6 +16,8 @@ $tests=[
     'missing stock distinct' => $r[1]['quantity']===null,
     'zero VAT retained' => $r[0]['vatRate']===0.0,
     'variant prices' => $r[1]['salePrice']===750.0,
+    'catalog commission and desi read' => $r[0]['commission']===19.0&&$r[0]['catalogDesi']===2.5,
+    'invalid commission and zero desi stay unknown' => $r[1]['commission']===null&&$r[1]['catalogDesi']===null,
     'category mapping' => $r[0]['category']==='Ev Tekstili',
     'missing sale status is not inactive' => $r[0]['status']==='unknown',
     'positive sale price state' => $r[0]['sale_price_state']==='positive',

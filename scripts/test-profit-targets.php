@@ -17,6 +17,11 @@ $s=target_suggestion($p,$rule);
 $tests['minimum cent target']=$s['price']!==null&&product_profit($p,$s['price'])['profit']>=50-1e-8&&product_profit($p,$s['price']-.01)['profit']<50;
 $missingCargo=target_suggestion(array_replace($p,['cargo'=>0]),$rule);
 $tests['missing fixed freight withholds target price']=$missingCargo['price']===null&&str_contains($missingCargo['state'],'kargo');
+$observed = array_replace($p, ['trendyol_catalog_commission' => 21]);
+$observedTarget = target_suggestion($observed, $rule);
+$tests['catalog commission applies to profit and target']=$observedTarget['price']>$s['price']
+    && product_profit($observed)['commission_rate']===21.0 && product_profit($observed, null, 8)['commission_rate']===8.0;
+$tests['stored commission remains available without catalog evidence']=product_profit(array_replace($observed, ['trendyol_catalog_commission' => null]))['commission_rate']===19.0;
 $tests['no price writes']=(float)$db->query("SELECT price FROM products WHERE user_id=1")->fetchColumn()===200.0;
 $schema=analysis_schema(['Barkod','Fiyat'],'bulk');
 $r=analysis_row($schema,['001',(string)$s['price']],['001'=>$p],'bulk',$rules);

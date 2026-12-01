@@ -15,6 +15,12 @@ $db->prepare("INSERT INTO orders (user_id, marketplace, order_number, package_nu
    ->execute([$uid, 'trendyol', 'S1', 'P1', 'Delivered', time() - 86400, 799.05, json_encode([['barcode' => 'b9', 'quantity' => 1, 'price' => 799.05]])]);
 $db->prepare("INSERT INTO trendyol_cargo_items (user_id, invoice_serial, row_number, parcel_id, order_number, shipment_type, amount, desi) VALUES (?,?,?,?,?,?,?,?)")
    ->execute([$uid, 'F1', 1, 'X1', 'S1', 'Gönderi Kargo Bedeli', 100, 4]);
+$insertOrder = $db->prepare("INSERT INTO orders (user_id, marketplace, order_number, package_number, status, order_date, total_price, lines) VALUES (?,?,?,?,?,?,?,?)");
+foreach (['b10', 'b11'] as $barcode) {
+    $insertOrder->execute([$uid, 'trendyol', 'S2', $barcode, 'Delivered', time(), 799.05, json_encode([['barcode' => $barcode, 'quantity' => 1]])]);
+}
+$db->prepare("INSERT INTO trendyol_cargo_items (user_id, invoice_serial, row_number, parcel_id, order_number, shipment_type, amount, desi) VALUES (?,?,?,?,?,?,?,?)")
+   ->execute([$uid, 'F2', 1, 'X2', 'S2', 'Gönderi Kargo Bedeli', 100, 4]);
 $p = $base + ['expected_desi' => 3];
 $c = scenario_cargo($p, 799.05);
 $t($c !== null && abs($c['amount'] - 120.24) < 0.01 && str_contains($c['source'], 'desi tarifesi'), '350 TL üstü, 3 desi: TEX desi tarifesi 120,24 (' . json_encode($c, JSON_UNESCAPED_UNICODE) . ')');
@@ -23,6 +29,9 @@ $t($c !== null && abs($c['amount'] - 94.49) < 0.01 && str_contains($c['source'],
 $c = scenario_cargo($base + ['expected_desi' => 1], 149.9);
 $t($c !== null && abs($c['amount'] - 88.0) < 0.01, '200 TL altı: barem 88,00');
 $t(scenario_cargo($base, 799.05) === null, 'desi bilinmiyorsa tahmin yok');
+$t(scenario_cargo(['barcode' => 'b10'] + $base, 799.05) === null, 'çok paketli sipariş faturası barkoda atanmaz');
+$catalog = scenario_cargo(['trendyol_catalog_desi' => 3] + $base, 799.05);
+$t($catalog !== null && $catalog['desi'] === 3.0 && str_contains($catalog['source'], 'Trendyol katalog desisi'), 'Trendyol katalog desisi kaynak olarak gösterilir');
 $t(scenario_cargo(['cargo' => 55] + $base, 799.05)['amount'] === 55.0, 'ürün kartındaki kargo öncelikli');
 $c = scenario_cargo(['barcode' => 'b9'] + $base, 799.05);
 $t($c !== null && abs($c['amount'] - 128.64) < 0.01 && str_contains($c['source'], 'son fatura'), 'son fatura desisi (4) ile 128,64');

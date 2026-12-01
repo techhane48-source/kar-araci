@@ -327,12 +327,26 @@ function product_validate_scenario(array $product,float $price,float $rate): voi
     }
 }
 
+function product_api_commission(array $product): ?float
+{
+    $rate = $product['trendyol_catalog_commission'] ?? null;
+    return ($product['marketplace'] ?? '') === 'trendyol' && is_numeric($rate) && is_finite((float)$rate)
+        && $rate >= 0 && $rate <= 100 ? (float)$rate : null;
+}
+
+function product_commission_rate(array $product): float
+{
+    return product_api_commission($product) ?? (is_numeric($product['rate'] ?? null) ? (float)$product['rate'] : -1.0);
+}
+
 function product_profit(array $product, ?float $price = null, ?float $rate = null): array
 {
     if($price===null&&!is_numeric($product['price']??null))throw new InvalidArgumentException('Satış fiyatı eksik.');
-    if($rate===null&&!is_numeric($product['rate']??null))throw new InvalidArgumentException('Komisyon oranı eksik.');
+    $apiRate = product_api_commission($product);
+    $commissionSource = $rate !== null ? 'senaryo oranı' : ($apiRate !== null ? 'Trendyol kataloğu' : 'kayıtlı ürün oranı');
+    $rate ??= product_commission_rate($product);
     $price = $price ?? (float)$product['price'];
-    product_validate_scenario($product,$price,$rate??(float)$product['rate']);
+    product_validate_scenario($product,$price,$rate);
     $options = product_profit_options($product);
     // Ürün kartında kargo yoksa senaryo fiyatına göre tarifeden tahmin edilir (desi + barem); kargo 0 sayılmaz.
     $cargo=(float)($product['cargo']??0);$cargoInfo=null;
@@ -342,10 +356,12 @@ function product_profit(array $product, ?float $price = null, ?float $rate = nul
         if($cargoInfo!==null)$cargo=$cargoInfo['amount'];
     }
     $r=calc_profit((float)$product['cost'],$price,$cargo,
-        $rate ?? (float)$product['rate'],(float)($product['kdv']??20),
+        $rate,(float)($product['kdv']??20),
         (float)($product['extra_fee']??0),(float)($product['service_fee']??0),
         product_stopaj($product,$price),(float)($product['return_rate']??0),$options);
     $r['cargo']=$cargo;
+    $r['commission_rate']=$rate;
+    $r['commission_source']=$commissionSource;
     $r['cargo_source']=$cargoInfo['source']??((float)($product['cargo']??0)>0?'ürün kartı':'kargo bilinmiyor');
     return $r;
 }
@@ -362,7 +378,7 @@ function product_target_price(array $product, float $targetProfit, float $target
     $mode=$product['stopaj_mode']??'legacy';
     if ($mode==='manual' || ($mode==='legacy' && ($product['marketplace']??'trendyol')!=='trendyol'))
         $options['fixed_stopaj']=(float)($product['stopaj']??0);
-    return calc_price((float)$product['cost'],(float)($product['cargo']??0),(float)$product['rate'],
+    return calc_price((float)$product['cost'],(float)($product['cargo']??0),product_commission_rate($product),
         (float)($product['kdv']??20),(float)($product['extra_fee']??0),(float)($product['service_fee']??0),
         (float)($product['stopaj_rate']??1),(float)($product['return_rate']??0),$targetProfit,$targetMargin,$options);
 }

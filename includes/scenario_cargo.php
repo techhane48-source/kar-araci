@@ -23,11 +23,14 @@ function scenario_cargo_context(int $uid): array
         $q->execute([$uid, time() - 120 * 86400]);
         foreach ($q->fetchAll() as $r) { $c = cargo_carrier((string)$r['cargo_provider']); if ($c !== null) { $carrier = $c; break; } }
     } catch (Throwable $e) { /* eski şema: varsayılan */ }
-    // Barkod → faturalanan son desi (yalnız tek kalem, tek adet siparişler)
+    // Fatura sipariş numarasına bağlıdır. Çok paketli siparişte desiyi bir barkoda atamayız.
     $desi = [];
     try {
         $q = $db->prepare("SELECT o.lines, c.desi FROM orders o JOIN trendyol_cargo_items c ON c.user_id=o.user_id AND c.order_number=o.order_number
-                           WHERE o.user_id=? AND o.marketplace='trendyol' AND c.shipment_type='Gönderi Kargo Bedeli' AND c.desi>0 ORDER BY o.order_date DESC LIMIT 3000");
+                           WHERE o.user_id=? AND o.marketplace='trendyol' AND c.shipment_type='Gönderi Kargo Bedeli' AND c.desi>0
+                             AND NOT EXISTS (SELECT 1 FROM orders p WHERE p.user_id=o.user_id AND p.marketplace=o.marketplace AND p.order_number=o.order_number AND p.id<>o.id)
+                             AND NOT EXISTS (SELECT 1 FROM trendyol_cargo_items d WHERE d.user_id=c.user_id AND d.order_number=c.order_number AND d.shipment_type=c.shipment_type AND d.rowid<>c.rowid)
+                           ORDER BY o.order_date DESC,o.id DESC LIMIT 3000");
         $q->execute([$uid]);
         foreach ($q->fetchAll() as $r) {
             $lines = json_decode((string)$r['lines'], true);
@@ -57,6 +60,7 @@ function scenario_cargo(array $product, float $sale): ?array
         $d = cargo_positive_desi((float)$product['en'] * (float)$product['boy'] * (float)$product['yukseklik'] / 3000); $dsrc = 'ürün ölçüleri';
     }
     if ($d === null && isset($ctx['desi'][$bc])) { $d = cargo_positive_desi($ctx['desi'][$bc]); $dsrc = 'son fatura desisi'; }
+    if ($d === null) { $d = cargo_positive_desi($product['trendyol_catalog_desi'] ?? null); $dsrc = 'Trendyol katalog desisi'; }
     if ($d === null) return null;
     $day = date('Y-m-d');
     $quotes = [];
