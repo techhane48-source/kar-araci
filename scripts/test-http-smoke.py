@@ -24,13 +24,13 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             base = "http://127.0.0.1:18765/"
             jar = http.cookiejar.CookieJar()
             opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-            def request(path, data=None, as_json=False):
+            def request(path, data=None, as_json=False, session=opener):
                 body = None if data is None else (json.dumps(data).encode() if as_json else urllib.parse.urlencode(data).encode())
                 req = urllib.request.Request(base + path, data=body)
                 if as_json:
                     req.add_header("Content-Type", "application/json")
                 try:
-                    with opener.open(req, timeout=10) as resp:
+                    with session.open(req, timeout=10) as resp:
                         return resp.status, resp.read().decode()
                 except urllib.error.HTTPError as e:
                     return e.code, e.read().decode()
@@ -100,6 +100,39 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             status, page = request("raporlar.php?r=order&days=7&uncalculated=1")
             assert status == 200 and "Bu dönemde hesaplanamayan paket bulunmuyor." in page
             print("PASS uncalculated orders filter, totals, pagination and CSV")
+            other_session = urllib.request.build_opener(
+                urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+            )
+            status, page = request("kayit.php", session=other_session)
+            assert status == 200
+            other_csrf = re.search(r'name="csrf" value="([0-9a-f]+)"', page).group(1)
+            other_email = "other-store@example.invalid"
+            status, page = request("kayit.php", {
+                "csrf": other_csrf,
+                "name": "Other Store",
+                "email": other_email,
+                "password": "synthetic-password-456",
+            }, session=other_session)
+            assert status == 200 and 'id="save-btn"' in page
+            with sqlite3.connect(db) as con:
+                other_uid = con.execute("SELECT id FROM users WHERE email=?", (other_email,)).fetchone()[0]
+                con.execute(
+                    "INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (other_uid, "trendyol", "CI-OTHER-STORE", "CI-PACKAGE", "Delivered", 229.35, now, "[]", "TRY", "TR"),
+                )
+            for session, own_order, foreign_order in (
+                (opener, "CI-ORDER", "CI-OTHER-STORE"),
+                (other_session, "CI-OTHER-STORE", "CI-ORDER"),
+            ):
+                for suffix in ("", "&export=1"):
+                    status, body = request("raporlar.php?r=order&days=7" + suffix, session=session)
+                    assert status == 200 and own_order in body and foreign_order not in body
+            filtered_csv = "raporlar.php?r=order&days=7&uncalculated=1&export=1"
+            status, csv = request(filtered_csv, session=other_session)
+            assert status == 200 and "CI-OTHER-STORE" in csv and "CI-ORDER" not in csv
+            status, csv = request(filtered_csv)
+            assert status == 200 and "CI-OTHER-STORE" not in csv
+            print("PASS order reports and filtered CSV isolate two stores sharing the same package ID")
             original_line = json.loads(lines)[0]
             partial_lines = [
                 dict(original_line, price=400, status="Delivered"),
