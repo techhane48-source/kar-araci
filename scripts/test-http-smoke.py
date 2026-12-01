@@ -82,6 +82,24 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                 status, csv = request("raporlar.php?r=" + kind + "&export=1")
                 assert status == 200 and csv.startswith("\ufeff"), (kind, status)
                 print("PASS report view and CSV", kind)
+            with sqlite3.connect(db) as con:
+                con.executemany(
+                    "INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    [(uid, "trendyol", f"CI-GAP-{i:02d}", f"CI-GAP-PACKAGE-{i:02d}", "Delivered", 24.50, now - i, "[]", "TRY", "TR") for i in range(1, 52)],
+                )
+            status, page = request("raporlar.php?r=order&days=7&uncalculated=1&page=2")
+            assert status == 200 and "CI-GAP-51" in page and "CI-ORDER" not in page
+            assert "Sipariş verisi eksik." in page and "1.249,50" in page and "1 / 52" in page
+            assert "days=7&amp;uncalculated=1&amp;page=1" in page
+            status, csv = request("raporlar.php?r=order&days=7&uncalculated=1&export=1")
+            assert status == 200 and csv.count("CI-GAP-") == 51 and "CI-ORDER" not in csv
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and csv.count("CI-GAP-") == 51 and "CI-ORDER" in csv
+            with sqlite3.connect(db) as con:
+                con.execute("DELETE FROM orders WHERE user_id=? AND order_number LIKE 'CI-GAP-%'", (uid,))
+            status, page = request("raporlar.php?r=order&days=7&uncalculated=1")
+            assert status == 200 and "Bu dönemde hesaplanamayan paket bulunmuyor." in page
+            print("PASS uncalculated orders filter, totals, pagination and CSV")
             status, csv = request("uyarilar.php?export=csv")
             assert status == 200 and csv.startswith("\ufeff") and "Uyarılar" in csv
             print("PASS alert CSV")

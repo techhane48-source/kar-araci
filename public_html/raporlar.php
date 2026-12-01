@@ -11,6 +11,7 @@ if (!in_array($mp, $mps, true)) $mp = $mps[0];
 $rapor = $_GET['r'] ?? 'order';
 $allowed = ['order', 'product', 'category', 'return', 'ads', 'campaign', 'buybox', 'claims', 'order_finance', 'period_finance', 'product_finance', 'product_cost_evidence', 'cargo_effective'];
 if (!in_array($rapor, $allowed, true)) $rapor = 'order';
+$onlyUncalculated = $rapor === 'order' && ($_GET['uncalculated'] ?? '') === '1';
 
 $days = (int)($_GET['days'] ?? 30);
 if (!in_array($days, [7, 15, 30, 90], true)) $days = 30;
@@ -30,6 +31,7 @@ $orders=cost_history_overlay(db(),(int)$u['id'],$orders);
 
 // Report semantics: only verified inputs; no fabricated advertising attribution or return loss.
 $reportRows=[];$reportCols=[];$summary=[];$reportNote='';
+$profitGaps = [];
 $excludedCurrency=count(array_filter($orders,static fn($o)=>!order_is_domestic_try($o)));
 $money=static fn(float $n):string=>tl($n);
 if($rapor==='order'){
@@ -39,11 +41,22 @@ if($rapor==='order'){
     foreach($orders as $o){
         if(!order_is_active_sale($o))continue;
         $pr=calc_order_profit($o,$byBarcode);$amount=(float)$o['total_price'];$sale+=$amount;$count++;
-        if($pr['ok']){$known++;$knownSale+=$amount;$profit+=$pr['profit'];}
+        $status = $pr['ok'] ? 'Tahmini' : ($pr['reason'] ?? 'Veri eksik');
+        if ($pr['ok']) {
+            $known++;
+            $knownSale += $amount;
+            $profit += $pr['profit'];
+            if ($onlyUncalculated) continue;
+        } else {
+            $profitGaps[$status] ??= ['count' => 0, 'sale' => 0.0];
+            $profitGaps[$status]['count']++;
+            $profitGaps[$status]['sale'] += $amount;
+        }
         $reportRows[]=[$o['order_number'],date('d.m.Y',(int)$o['order_date']),$amount,
             $pr['ok']?$pr['profit']:null,$pr['ok']?$pr['ratio']:null,$pr['ok']?$pr['margin']:null,
-            $pr['ok']?$pr['cargo']:null,$pr['ok']?$pr['cargo_source']:($o['cargo_source']??null),$pr['ok']?$pr['commission']:null,$pr['ok']?$pr['commission_source']:($o['commission_source']??null),$pr['ok']?'Tahmini':($pr['reason']??'Veri eksik')];
+            $pr['ok']?$pr['cargo']:null,$pr['ok']?$pr['cargo_source']:($o['cargo_source']??null),$pr['ok']?$pr['commission']:null,$pr['ok']?$pr['commission_source']:($o['commission_source']??null),$status];
     }
+    uasort($profitGaps, static fn(array $a, array $b): int => $b['sale'] <=> $a['sale']);
     $summary=['Ciro'=>$money($sale),'Hesaplanan ciro'=>$money($knownSale),'Tahmini kâr'=>$known?$money($profit):'—','Kapsam'=>"$known / $count",'Hesaplanamayan paket'=>$count-$known,'Hesaplanamayan ciro'=>$money($sale-$knownSale)];
     $reportNote='Tarihli kullanıcı maliyeti veya ilk gözlem kullanılır. Ekstre yokken komisyon tahmini, eşleşen Sale ekstresi geldiğinde gerçek satış komisyonu kullanılır. İade ve düzeltme kayıtları otomatik olarak kesin kâr sayılmaz. Platform hizmet bedeli halen tahminidir; fatura mağaza düzeyinde ayrıca raporlanır. Güncel maliyet geçmişe uygulanmaz. Gerçek finansal mutabakat değildir.';
 }elseif($rapor==='order_finance'){
@@ -206,17 +219,21 @@ $totalRows = count($reportRows);
 $totalPages = max(1, (int)ceil($totalRows / $per));
 $page = max(1, min((int)($_GET['page'] ?? 1), $totalPages));
 $pageRows = array_slice($reportRows, ($page - 1) * $per, $per);
+$reportParams = ['r' => $rapor, 'mp' => $mp, 'days' => $days];
+if ($onlyUncalculated) $reportParams['uncalculated'] = 1;
+$reportUrl = static fn(array $params): string => 'raporlar.php?' . http_build_query($params);
 
 $pageTitle = 'Raporlar — ' . APP_NAME;
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="wrap"><div class="page-head">
   <h1>Finans ve Raporlar</h1><?php if($rapor==='claims'&&$mp==='trendyol'): ?><p><a class="btn-ghost" href="iade-kontrol.php">İade depo kontrolü</a></p><?php endif; ?>
-  <p class="muted">Kârlılık analizleri · <a href="maliyet-senaryosu.php">Özel maliyet senaryosu</a> · <a href="raporlar.php?r=<?= h($rapor) ?>&mp=<?= urlencode($mp) ?>&days=<?= $days ?>&export=1">⬇ Raporu İndir (CSV)</a></p>
+  <p class="muted">Kârlılık analizleri · <a href="maliyet-senaryosu.php">Özel maliyet senaryosu</a> · <a href="<?= h($reportUrl($reportParams + ['export' => 1])) ?>">⬇ Raporu İndir (CSV)</a></p>
 </div>
 
 <form method="get" class="ui-filterbar">
     <input type="hidden" name="mp" value="<?= h($mp) ?>">
+    <?php if ($onlyUncalculated): ?><input type="hidden" name="uncalculated" value="1"><?php endif; ?>
     <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Rapor Seçin
       <select name="r"><?php foreach(['Satış ve kâr'=>['order','product','category','product_cost_evidence'],'Finans hareketleri'=>['period_finance','order_finance','product_finance','ads','campaign'],'Kargo ve iadeler'=>['cargo_effective','claims','return'],'Fiyat rekabeti'=>['buybox']] as $group=>$keys):?><optgroup label="<?=h($group)?>"><?php foreach($keys as $k):?><option value="<?=h($k)?>" <?=$rapor===$k?'selected':''?>><?=h($raporLabels[$k])?></option><?php endforeach;?></optgroup><?php endforeach;?></select>
     </label>
@@ -230,11 +247,29 @@ require __DIR__ . '/../includes/header.php';
 <button class="btn-primary">Raporu göster</button></form>
 <section class="card ui-report-summary"><h2><?=h($raporLabels[$rapor]??'Rapor')?></h2><details class="ui-disclosure"><summary>Bu rapor nasıl hesaplanıyor?</summary><div class="ui-detail-body"><p class="hint"><?=h($reportNote)?></p></div></details>
   <?php if(in_array($rapor,['order','product','category'],true)&&$excludedCurrency): ?><p class="hint"><?= $excludedCurrency ?> paket ülke/para birimi doğrulanmadığından kapsam dışı.</p><?php endif; ?>
-  <div class="ui-report-metrics"><?php foreach($summary as $label=>$value):?><div><span><?=h($label)?></span><strong><?=h((string)$value)?></strong></div><?php endforeach;?></div></section><div class="card table-card">
+  <div class="ui-report-metrics"><?php foreach($summary as $label=>$value):?><div><span><?=h($label)?></span><strong><?=h((string)$value)?></strong></div><?php endforeach;?></div>
+</section>
+<?php if ($profitGaps): ?>
+  <section class="card table-card">
+    <h3>Hesaplanamayan paketler</h3>
+    <table>
+      <thead><tr><th>Neden</th><th>Paket</th><th>Etkilenen ciro</th></tr></thead>
+      <tbody><?php foreach ($profitGaps as $reason => $gap): ?>
+        <tr><td><?= h($reason) ?></td><td><?= $gap['count'] ?></td><td><?= tl($gap['sale']) ?></td></tr>
+      <?php endforeach; ?></tbody>
+    </table>
+    <?php if ($onlyUncalculated): ?>
+      <p><a class="btn-ghost" href="<?= h($reportUrl(array_diff_key($reportParams, ['uncalculated' => true]))) ?>">Tüm paketleri göster</a></p>
+    <?php else: ?>
+      <p><a class="btn-ghost" href="<?= h($reportUrl($reportParams + ['uncalculated' => 1])) ?>">Hesaplanamayan paketleri göster</a></p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+<div class="card table-card">
 
     <table>
       <tr><?php foreach ($reportCols as $c): ?><th><?= h($c) ?></th><?php endforeach; ?></tr>
-      <?php if (!$reportRows): ?><tr><td colspan="<?= count($reportCols) ?>" class="muted">Kapsamda kayıt yok veya henüz senkronize edilmedi.</td></tr><?php endif; ?>
+      <?php if (!$reportRows): ?><tr><td colspan="<?= count($reportCols) ?>" class="muted"><?= $onlyUncalculated ? 'Bu dönemde hesaplanamayan paket bulunmuyor.' : 'Kapsamda kayıt yok veya henüz senkronize edilmedi.' ?></td></tr><?php endif; ?>
       <?php foreach ($pageRows as $r): ?>
         <tr>
           <?php foreach ($r as $i => $v): ?>
@@ -254,7 +289,7 @@ require __DIR__ . '/../includes/header.php';
         $end = min($totalPages, $page + 2);
         for ($i = $start; $i <= $end; $i++):
         ?>
-          <a href="raporlar.php?r=<?= h($rapor) ?>&mp=<?= urlencode($mp) ?>&days=<?= $days ?>&page=<?= $i ?>" class="<?= $i === $page ? 'btn-primary' : 'btn-ghost' ?>" style="padding:4px 10px"><?= $i ?></a>
+          <a href="<?= h($reportUrl($reportParams + ['page' => $i])) ?>" class="<?= $i === $page ? 'btn-primary' : 'btn-ghost' ?>" style="padding:4px 10px"><?= $i ?></a>
         <?php endfor; ?>
       </div>
     <?php endif; ?>
