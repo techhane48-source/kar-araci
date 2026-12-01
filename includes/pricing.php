@@ -122,9 +122,11 @@ final class Pricing
      * Minimum price (micro-TL, kurus granularity) meeting profit>=0 or profit>=target.
      * Returns null when no price in [1 kurus, MAX] satisfies the objective.
      */
-    public static function solvePrice(array $in, ?int $targetProfitMicro, ?int $targetMarginBp = null): ?int
+    public static function solvePrice(array $in, ?int $targetProfitMicro, ?int $targetMarginBp = null, int $minCents = 1, ?int $limitCents = null): ?int
     {
         $maxCents = intdiv(self::MAX_PRICE_MICRO, self::KURUS_MICRO);
+        $minCents = max(1, $minCents);
+        $maxCents = min($maxCents, $limitCents ?? $maxCents);
         $objective = static function (int $cents) use ($in, $targetProfitMicro, $targetMarginBp): int {
             $priceMicro = $cents * self::KURUS_MICRO;
             $r = self::calculate($in, $priceMicro);
@@ -134,11 +136,11 @@ final class Pricing
             return $r['profit_micro'] - ($targetProfitMicro ?? 0);
         };
 
-        $segments = [[1, $maxCents]];
+        $segments = [[$minCents, $maxCents]];
         $breakpoint = self::vatBreakpointCents($in);
-        if ($breakpoint !== null && $breakpoint > 0 && $breakpoint < $maxCents) {
+        if ($breakpoint !== null && $breakpoint > $minCents && $breakpoint < $maxCents) {
             $split = (int)floor($breakpoint);
-            $segments = [[1, $split], [$split + 1, $maxCents]];
+            $segments = [[$minCents, $split], [$split + 1, $maxCents]];
         }
 
         $eps = 0;

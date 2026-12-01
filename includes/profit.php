@@ -153,7 +153,7 @@ function calc_price(float $cost, float $cargo, float $rate, float $kdvRate = 20.
         if(isset($options['fixed_stopaj']))$pin['withholding_micro']=$micro((float)$options['fixed_stopaj']);
     }catch(InvalidArgumentException $e){return $failure($e->getMessage());}
     $targetMarginBp=$targetMargin>0?(int)round($targetMargin*100):null;
-    $priceMicro=Pricing::solvePrice($pin,$micro($targetProfit),$targetMarginBp);
+    $priceMicro=Pricing::solvePrice($pin,$micro($targetProfit),$targetMarginBp,$options['min_price_cents']??1,$options['max_price_cents']??null);
     if($priceMicro===null)return $failure('Hedef kâr geçerli fiyat aralığında ulaşılamıyor.');
     $cents=intdiv($priceMicro,Pricing::KURUS_MICRO); // kuruş
     $P=$priceMicro/Pricing::SCALE; // TL
@@ -367,20 +367,27 @@ function product_profit(array $product, ?float $price = null, ?float $rate = nul
 }
 function product_target_price(array $product, float $targetProfit, float $targetMargin): array
 {
-    // A zero stored charge on a synced item means no configured fixed charge.
-    // The tariff can change across price bands, so a quote at today's price
-    // cannot be used as a constant while solving for a different price.
-    if (($product['marketplace'] ?? '') === 'trendyol' && !empty($product['barcode'])
-        && (float)($product['cargo'] ?? 0) <= 0) {
-        return ['ok' => false, 'error' => 'Hedef fiyat için sabit kargo tutarı eksik.'];
-    }
     $options=product_profit_options($product);
     $mode=$product['stopaj_mode']??'legacy';
     if ($mode==='manual' || ($mode==='legacy' && ($product['marketplace']??'trendyol')!=='trendyol'))
         $options['fixed_stopaj']=(float)($product['stopaj']??0);
-    return calc_price((float)$product['cost'],(float)($product['cargo']??0),product_commission_rate($product),
+    $solve = static fn(float $cargo, array $bounds = []): array => calc_price((float)$product['cost'],$cargo,product_commission_rate($product),
         (float)($product['kdv']??20),(float)($product['extra_fee']??0),(float)($product['service_fee']??0),
-        (float)($product['stopaj_rate']??1),(float)($product['return_rate']??0),$targetProfit,$targetMargin,$options);
+        (float)($product['stopaj_rate']??1),(float)($product['return_rate']??0),$targetProfit,$targetMargin,$options+$bounds);
+    $cargo = (float)($product['cargo']??0);
+    if (($product['marketplace']??'') !== 'trendyol' || empty($product['barcode']) || $cargo !== 0.0) return $solve($cargo);
+
+    require_once __DIR__.'/scenario_cargo.php';
+    $starts = scenario_cargo_band_starts((int)($product['user_id']??0));
+    $hasQuote = false;
+    foreach ($starts as $i => $start) {
+        $quote = scenario_cargo($product, $start / 100);
+        if ($quote === null) continue;
+        $hasQuote = true;
+        $result = $solve($quote['amount'], ['min_price_cents'=>$start,'max_price_cents'=>isset($starts[$i+1])?$starts[$i+1]-1:null]);
+        if ($result['ok']) return $result + ['cargo_source'=>$quote['source']];
+    }
+    return ['ok'=>false,'error'=>$hasQuote?'Hedef kâr geçerli kargo aralıklarında ulaşılamıyor.':'Hedef fiyat için kargo tutarı veya geçerli tarife eksik.'];
 }
 
 /** Raw payout components; do not infer a bank balance or net profit from incomplete accounting semantics. */

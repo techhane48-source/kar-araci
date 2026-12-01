@@ -45,6 +45,26 @@ function scenario_cargo_context(int $uid): array
     return $cache[$uid] = ['carrier' => $carrier, 'desi' => $desi, 'tariffs' => $tariffs];
 }
 
+/** A quote can change at a row's first cent or just after its last cent. */
+function scenario_cargo_band_starts(int $uid): array
+{
+    if ($uid <= 0) return [];
+    $starts = [1 => true];
+    $ctx = scenario_cargo_context($uid);
+    foreach ($ctx['tariffs'] as $tariff) {
+        foreach ($tariff['rows'] as $row) {
+            if ($row['carrier'] !== $ctx['carrier']) continue;
+            $starts[max(1, (int)ceil(finance_units($row['min_sale']) / 100))] = true;
+            if ($row['max_sale'] !== null) {
+                $starts[intdiv(finance_units($row['max_sale']), 100) + 1] = true;
+            }
+        }
+    }
+    $cents = array_keys($starts);
+    sort($cents, SORT_NUMERIC);
+    return $cents;
+}
+
 /** ['amount' => KDV dahil TL, 'desi', 'carrier', 'source' => açıklama] ya da null */
 function scenario_cargo(array $product, float $sale): ?array
 {

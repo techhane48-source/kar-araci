@@ -40,4 +40,10 @@ $withCargo = product_profit($p, 799.05, 13.1);
 $noUser = product_profit(array_diff_key($p, ['user_id' => 1]), 799.05, 13.1);
 $t(abs(($noUser['profit'] - $withCargo['profit']) - (120.24 - 120.24 / 6)) < 0.05, 'kâr kargo kadar (KDV etkisiyle) düşüyor: ' . round($withCargo['profit'], 2) . ' / ' . round($noUser['profit'], 2));
 $t($withCargo['cargo_source'] !== 'kargo bilinmiyor' && $noUser['cargo_source'] === 'kargo bilinmiyor', 'kargo kaynağı sonuçta belirtiliyor');
+$candidate = ['cost' => 335, 'price' => 199.90, 'expected_desi' => 1] + $base;
+$target = product_target_price($candidate, 25, 0);
+$t($target['ok'] && $target['price'] >= 350 && str_contains($target['cargo_source'], 'desi tarifesi')
+    && product_profit($candidate, $target['price'])['profit'] >= 25 - 0.00001
+    && product_profit($candidate, $target['price'] - 0.01)['profit'] < 25,
+    'hedef fiyat mevcut fiyatın baremini kullanmaz ve en düşük kuruşu bulur');
 exit($fail ? 1 : 0);
