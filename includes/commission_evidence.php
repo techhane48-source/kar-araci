@@ -137,7 +137,9 @@ function commission_profit_overlay(PDO $db,int $uid,array $orders): array
         while($r=$q->fetch())$packages[$r['order_number']][(string)$r['package_number']]=true;
         $q=$db->prepare("SELECT external_id,order_number,shipment_package_id,query_type,raw_json FROM settlements WHERE user_id=? AND marketplace='trendyol' AND order_number IN ($in)");$q->execute($args);
         while($r=$q->fetch())$byOrder[$r['order_number']][]=$r;
-        $q=$db->prepare("SELECT DISTINCT order_number FROM trendyol_claim_items WHERE user_id=? AND order_number IN ($in)");$q->execute($args);while($r=$q->fetch())$claims[$r['order_number']]=true;
+        // A cancelled request alone does not reverse the sale. Settlement movements
+        // below still determine whether any refund or other adjustment blocks it.
+        $q=$db->prepare("SELECT DISTINCT order_number FROM trendyol_claim_items WHERE user_id=? AND status<>'Cancelled' AND order_number IN ($in)");$q->execute($args);while($r=$q->fetch())$claims[$r['order_number']]=true;
         foreach($chunk as $no){
             $byPackage=[];$ambiguous=false;
             foreach($byOrder[$no]??[] as $r){

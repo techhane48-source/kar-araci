@@ -25,8 +25,15 @@ $q=$db->prepare("INSERT INTO settlements(user_id,marketplace,external_id,order_n
 foreach([$a,$b] as $x)$q->execute([1,'trendyol',$x['external_id'],'O','P','Sale',$x['raw_json']]);
 $t['batched override']=commission_profit_overlay($db,1,[$o])[0]['commission_override']===75.0;
 $t['tenant isolation']=!array_key_exists('commission_override',commission_profit_overlay($db,2,[$o])[0]);
+$db->exec("INSERT INTO trendyol_claim_items(user_id,claim_id,item_id,order_number,outbound_package,return_package,line_id,barcode,product_name,status,reason,platform_reason,created_ms,modified_ms)
+    VALUES(1,'C','CI','O','P','','L1','001','','Cancelled','','',1,1)");
+$t['cancelled claim preserves verified commission']=commission_profit_overlay($db,1,[$o])[0]['commission_override']===75.0;
+$db->exec("UPDATE trendyol_claim_items SET status='Created' WHERE user_id=1 AND item_id='CI'");
+$t['open claim still blocks profit']=commission_profit_overlay($db,1,[$o])[0]['commission_override']===null;
+$db->exec("UPDATE trendyol_claim_items SET status='Cancelled' WHERE user_id=1 AND item_id='CI'");
 $q->execute([1,'trendyol','R','O','other','Return','{}']);
 $t['other package adjustment blocks order']=commission_profit_overlay($db,1,[$o])[0]['commission_override']===null;
+$db->exec("DELETE FROM trendyol_claim_items WHERE user_id=1 AND item_id='CI'");
 $discounted=$o;$discounted['total_price']=450;$discounted['lines'][0]['price']=250;$discounted['lines'][0]['gross_unit_price']=300;$discounted['lines'][0]['seller_discount']=50;
 $discounted['lines'][1]['gross_unit_price']=200;$discounted['lines'][1]['seller_discount']=0;
 $d=array_replace($a,['external_id'=>'D1','query_type'=>'Discount','raw_json'=>json_encode(array_replace($raw,['id'=>'D1','credit'=>0,'debt'=>50,'commissionAmount'=>7.5,'sellerRevenue'=>42.5]))]);
