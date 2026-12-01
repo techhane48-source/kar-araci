@@ -100,6 +100,18 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             status, page = request("raporlar.php?r=order&days=7&uncalculated=1")
             assert status == 200 and "Bu dönemde hesaplanamayan paket bulunmuyor." in page
             print("PASS uncalculated orders filter, totals, pagination and CSV")
+            original_line = json.loads(lines)[0]
+            partial_lines = [
+                dict(original_line, price=400, status="Delivered"),
+                dict(original_line, price=317.74, line_id="L2", status="Cancelled"),
+            ]
+            with sqlite3.connect(db) as con:
+                con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (json.dumps(partial_lines), uid))
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and ",400.00," in csv and "1 adet iptal sonrası kalan satış" in csv and "717.74" not in csv, csv
+            with sqlite3.connect(db) as con:
+                con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (lines, uid))
+            print("PASS order report uses retained sale after a partial cancellation")
             status, csv = request("uyarilar.php?export=csv")
             assert status == 200 and csv.startswith("\ufeff") and "Uyarılar" in csv
             print("PASS alert CSV")
@@ -214,6 +226,22 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                             (uid,"CI-CLAIM","CI-ITEM","CI-ORDER","CI-PACKAGE","CI-RETURN","L1","CI001","CI product","Accepted","","",now*1000,now*1000,""))
             status, page = request("iade-kontrol.php")
             assert status == 200 and "Otomatik: satışa uygun varsayımı" in page and "Satılamaz olarak işaretle" in page
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and "CI-ORDER" not in csv, "Fully returned order remained in active sales"
+            print("PASS active sales report excludes a matched full return before shipment status changes")
+            partial_return_lines = [dict(original_line, quantity=2, price=358.87, discount_details=[
+                {"lineItemId": "L1-RETURNED", "lineItemPrice": 358.87},
+                {"lineItemId": "L1-KEPT", "lineItemPrice": 358.87},
+            ])]
+            with sqlite3.connect(db) as con:
+                con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (json.dumps(partial_return_lines), uid))
+                con.execute("UPDATE trendyol_claim_items SET line_id='L1-RETURNED', group_line_id='L1' WHERE user_id=? AND item_id='CI-ITEM'", (uid,))
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and ",358.87," in csv and ",130.00," in csv and "1 adet iade sonrası kalan satış" in csv, csv
+            with sqlite3.connect(db) as con:
+                con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (lines, uid))
+                con.execute("UPDATE trendyol_claim_items SET line_id='L1', group_line_id='' WHERE user_id=? AND item_id='CI-ITEM'", (uid,))
+            print("PASS order report uses retained sale and both freight legs after a partial return")
             if os.environ.get("KAR_BROWSER_TEST") == "1":
                 from playwright.sync_api import sync_playwright
                 with sync_playwright() as pw:

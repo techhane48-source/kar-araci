@@ -35,14 +35,18 @@ $profitGaps = [];
 $excludedCurrency=count(array_filter($orders,static fn($o)=>!order_is_domestic_try($o)));
 $money=static fn(float $n):string=>tl($n);
 if($rapor==='order'){
-    $orders=commission_profit_overlay(db(),(int)$u['id'],cargo_profit_overlay(db(),(int)$u['id'],$orders));
+    $orders = commission_profit_overlay(db(), (int)$u['id'], cargo_profit_overlay(db(), (int)$u['id'], $orders));
+    $orders = closed_package_loss_overlay(db(), (int)$u['id'], $orders);
     $reportCols=['Sipariş No','Tarih','Tutar','Tahmini Kâr','Kâr Oranı %','Kâr Marjı %','Kargo (KDV dahil tahmin)','Kargo kaynağı','Komisyon','Komisyon kaynağı','Durum'];
     $sale=0.0;$knownSale=0.0;$profit=0.0;$count=0;$known=0;
     foreach($orders as $o){
-        if(!order_is_active_sale($o))continue;
+        if (isset($o['closed_loss']) || !order_is_active_sale($o)) continue;
         $pr=calc_order_profit($o,$byBarcode);$amount=(float)$o['total_price'];$sale+=$amount;$count++;
         $status = $pr['ok'] ? 'Tahmini' : ($pr['reason'] ?? 'Veri eksik');
         if ($pr['ok']) {
+            if (isset($o['partial_units'])) {
+                $status = 'Tahmini · ' . (int)$o['partial_units'] . ' adet ' . $o['partial_kind'] . ' sonrası kalan satış';
+            }
             $known++;
             $knownSale += $amount;
             $profit += $pr['profit'];
@@ -58,7 +62,7 @@ if($rapor==='order'){
     }
     uasort($profitGaps, static fn(array $a, array $b): int => $b['sale'] <=> $a['sale']);
     $summary=['Ciro'=>$money($sale),'Hesaplanan ciro'=>$money($knownSale),'Tahmini kâr'=>$known?$money($profit):'—','Kapsam'=>"$known / $count",'Hesaplanamayan paket'=>$count-$known,'Hesaplanamayan ciro'=>$money($sale-$knownSale)];
-    $reportNote='Tarihli kullanıcı maliyeti veya ilk gözlem kullanılır. Ekstre yokken komisyon tahmini, eşleşen Sale ekstresi geldiğinde gerçek satış komisyonu kullanılır. İade ve düzeltme kayıtları otomatik olarak kesin kâr sayılmaz. Platform hizmet bedeli halen tahminidir; fatura mağaza düzeyinde ayrıca raporlanır. Güncel maliyet geçmişe uygulanmaz. Gerçek finansal mutabakat değildir.';
+    $reportNote='Tam iade ve iptaller satış cirosunun dışında kalır. Bu paketlerin zarar tahminleri Siparişler ekranında gösterilir. Kimliği ve tutarı eşleşen kısmi iadelerde veya iptallerde kalan satış kullanılır. Tarihli kullanıcı maliyeti veya ilk gözlem kullanılır. Ekstre yokken komisyon tahmini, eşleşen Sale ekstresi geldiğinde gerçek satış komisyonu kullanılır. Platform hizmet bedeli halen tahminidir; fatura mağaza düzeyinde ayrıca raporlanır.';
 }elseif($rapor==='order_finance'){
     $reportCols=['Sipariş','Paket','Aktif satış tutarı','Tarihli / gözlemlenen maliyet','Tarihli maliyet adedi','İlk gözlem adedi','Satış komisyonu (ekstre)','Satış satıcı geliri (ekstre)','Finans alacak','Finans borç','Gönderi kargo (fatura)','İade kargo (fatura)','Diğer kargo','Bilinen kalemler sonrası fark (net kâr değil)','İade kalemi','Eşleşen finans','Eşleşmeyen / doğrulanmamış finans','Durum','Eksikler','Satış dışı ekstre hareketi','Satış dışı alacak eksi borç (kâr değil)','Hareket kanıtı','Pakete dağıtılamayan düzeltme adedi','Pakete dağıtılamayan alacak eksi borç (kâr değil)'];
     $evidence=$mp==='trendyol'?load_order_evidence(db(),(int)$u['id'],array_column($orders,'order_number')):[];
