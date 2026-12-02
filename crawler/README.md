@@ -61,4 +61,4 @@ Böylece Node sürekli açık tutulmaz; Windows her turda tek seferlik çalışt
 - **Concurrent DB erişimi:** Servis SQLite'ı WAL modunda açar; PHP ile aynı dosyayı güvenle
   paylaşır. Kısa yazma süreleri nedeniyle kilit çakışması nadirdir.
 - **DOM değişimi:** Trendyol sınıf adlarını değiştirirse `extract()` içindeki seçicileri
-  güncellemen gerekir. `debug-trendyol.js` sayfadaki gerçek yapıyı döker.
+  güncellemen gerekir.
