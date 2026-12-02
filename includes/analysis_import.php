@@ -154,7 +154,7 @@ function analysis_row(array $schema,array $row,array $products,string $module,ar
     $best=null;$tiers=[];$rule=$p?target_for_product($rules,$p):null;$meets=null;
     $baseline=null;$baselinePrice=null;$baselineRate=null;
     if($cost!==null&&is_numeric($p['price']??null)&&(float)$p['price']>0&&is_numeric($p['rate']??null)){
-        try{$baseline=product_profit($p);$baselinePrice=(float)$p['price'];$baselineRate=(float)$p['rate'];}catch(InvalidArgumentException $e){}
+        try{$baseline=product_profit($p);$baselinePrice=(float)$p['price'];$baselineRate=$baseline['commission_rate'];}catch(InvalidArgumentException $e){}
     }
     foreach($schema['prices'] as $key=>$def){
         $period=isset($def['period_index'])?trim((string)($row[$def['period_index']]??'')):null;
@@ -169,8 +169,9 @@ function analysis_row(array $schema,array $row,array $products,string $module,ar
             $tsf=parse_money_input($meta['tsf']??'');if($tsf===null||$tsf<=0)$price=null;else $price['price']=min($price['price'],$tsf);
         }
         $explicit=isset($schema['rates'][$key]);
-        $rate=$explicit?analysis_rate((string)($row[$schema['rates'][$key]]??'')):($module==='bulk'&&$p? (float)$p['rate']:null);
-        $t=['price'=>$price['price']??null,'range'=>$price['range']??false,'rate'=>$rate,'profit'=>null,'margin'=>null,'reason'=>'','target_met'=>null,'min_price'=>($price['boundary']??null)==='lower'?null:($price['min']??null),'period'=>$period,'boundary'=>$price['boundary']??null,'min_endpoint_profit'=>null,'profit_delta'=>null,'rate_source'=>$explicit?'file':($module==='bulk'&&$p?'catalog':null)];
+        $rate=$explicit?analysis_rate((string)($row[$schema['rates'][$key]]??'')):($module==='bulk'&&$p?product_commission_rate($p):null);
+        $rateSource = $explicit ? 'file' : ($module === 'bulk' && $p ? (product_api_commission($p) !== null ? 'trendyol_catalog' : 'catalog') : null);
+        $t=['price'=>$price['price']??null,'range'=>$price['range']??false,'rate'=>$rate,'profit'=>null,'margin'=>null,'reason'=>'','target_met'=>null,'min_price'=>($price['boundary']??null)==='lower'?null:($price['min']??null),'period'=>$period,'boundary'=>$price['boundary']??null,'min_endpoint_profit'=>null,'profit_delta'=>null,'rate_source'=>$rateSource];
         if($slot!==null)$t['slot']=$slot;
         if($cost===null)$t['reason']=$p?'Maliyet eksik':'Barkod eşleşmedi';
         elseif($price===null)$t['reason']='Fiyat veya kapalı aralık okunamadı';

@@ -79,7 +79,6 @@ if ($detayBc !== '') {
     if ($detayP && (float)$detayP['cost'] > 0 && (float)$detayP['price'] > 0) {
         $p = $detayP;
         $cost = (float)$p['cost']; $price = (float)$p['price'];
-        $cargo = (float)$p['cargo']; $rate = (float)$p['rate'];
         $kdv = (float)($p['kdv'] ?? 20.0); $extra = (float)$p['extra_fee'];
         $service = (float)($p['service_fee'] ?? trendyol_service_fee()); $ret = (float)$p['return_rate'];
         $stopaj = product_stopaj($p, $price);
@@ -91,11 +90,12 @@ if ($detayBc !== '') {
 <div class="card" style="margin:16px 0;max-width:620px">
   <h2>Nasıl Hesapladık? — <?= h($detayP['name']) ?></h2>
   <p class="hint" style="margin-bottom:10px">Satış fiyatı üzerinden kâr kırılımı (tüm tutarlar KDV dahil).</p>
+  <?php if ($detayR['cargo_source'] === 'kargo bilinmiyor'): ?><p class="hint">Kargo tutarı eksik. Bu kâr hesabı kargoyu içermiyor.</p><?php endif; ?>
   <table>
     <tr><td>Satış Fiyatı</td><td class="tar"><?= tl($price) ?></td></tr>
     <tr><td>− Ürün Maliyeti (alış)</td><td class="tar neg"><?= tl($cost) ?></td></tr>
-    <tr><td>− Komisyon (%<?= number_format($rate, 2) ?>)</td><td class="tar neg"><?= tl($detayR['commission']) ?></td></tr>
-    <tr><td>− Kargo Ücreti</td><td class="tar neg"><?= tl($cargo) ?></td></tr>
+    <tr><td>− Komisyon (%<?= number_format($detayR['commission_rate'], 2) ?>) · <?= h($detayR['commission_source']) ?></td><td class="tar neg"><?= tl($detayR['commission']) ?></td></tr>
+    <tr><td>− Kargo Ücreti · <?= h($detayR['cargo_source']) ?></td><td class="tar neg"><?= $detayR['cargo_source'] === 'kargo bilinmiyor' ? '—' : tl($detayR['cargo']) ?></td></tr>
     <tr><td>− Hizmet Bedeli</td><td class="tar neg"><?= tl($service) ?></td></tr>
     <tr><td>− Ekstra Maliyet</td><td class="tar neg"><?= tl($extra) ?></td></tr>
     <tr><td>− Stopaj (tevkifat)</td><td class="tar neg"><?= tl($stopaj) ?></td></tr>
@@ -131,7 +131,7 @@ if ($detayBc !== '') {
         <td class="muted"><?= h($p['category'] ?: '—') ?></td>
         <td class="tar"><?= tl($p['price']) ?></td>
         <td class="tar"><?= (float)$p['cost'] > 0 ? tl($p['cost']) : '<span class="muted">boş</span>' ?></td>
-        <td class="tar">%<?= number_format((float)$p['rate'], 1) ?></td>
+        <td class="tar">%<?= number_format(product_commission_rate($p), 1) ?></td>
         <?php if ($k['ok']): ?>
           <td class="tar" style="<?= $k['profit'] < 0 ? 'color:#e11d48' : 'color:#16a34a' ?>"><?= tl($k['profit']) ?></td>
           <td class="tar">%<?= number_format($k['ratio'], 1) ?></td>

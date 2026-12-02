@@ -388,6 +388,8 @@ function migrate(): void
         'variant_model_key' => "ALTER TABLE products ADD COLUMN variant_model_key TEXT DEFAULT NULL",
         'variant_model_code' => "ALTER TABLE products ADD COLUMN variant_model_code TEXT DEFAULT NULL",
         'variant_size' => "ALTER TABLE products ADD COLUMN variant_size TEXT DEFAULT NULL",
+        'trendyol_catalog_commission' => "ALTER TABLE products ADD COLUMN trendyol_catalog_commission REAL DEFAULT NULL",
+        'trendyol_catalog_desi' => "ALTER TABLE products ADD COLUMN trendyol_catalog_desi REAL DEFAULT NULL",
     ];
     $pcols2 = array_column($pdo->query("PRAGMA table_info(products)")->fetchAll(PDO::FETCH_ASSOC), 'name');
     foreach ($padd as $col => $sql) {

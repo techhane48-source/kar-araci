@@ -64,7 +64,7 @@ if ($action === 'profit') {
     $calc = static function (array $p, float $price, ?float $rate): array {
         try {
             $r = product_profit($p, $price, $rate);
-            return ['price' => $price, 'rate' => round($rate ?? (float)$p['rate'], 2), 'profit' => round($r['profit'], 2), 'margin' => round($r['margin'], 2),
+            return ['price' => $price, 'rate' => round($r['commission_rate'], 2), 'profit' => round($r['profit'], 2), 'margin' => round($r['margin'], 2),
                     'cargo' => round((float)($r['cargo'] ?? 0), 2), 'cargo_note' => (string)($r['cargo_source'] ?? '')];
         } catch (Throwable $e) {
             return ['price' => $price, 'rate' => $rate, 'profit' => null, 'margin' => null, 'error' => 'hesaplanamadı'];

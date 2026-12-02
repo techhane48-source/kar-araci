@@ -66,7 +66,7 @@ function target_suggestion(array $p,?array $rule): array
         $v=(float)$rule['value'];$tp=$rule['kind']==='roi'?$cost*$v/100:($rule['kind']==='profit'?$v:0);
         $tm=$rule['kind']==='margin'?$v:0;
         $r=product_target_price($p,$tp,$tm);
-        if(!$r['ok']){$out['state']='Hedefe ulaşılamıyor';return $out;}
+        if(!$r['ok']){$out['state']=$r['error']??'Hedefe ulaşılamıyor';return $out;}
         if(!target_pass($rule,$r,$cost,$r['price'])){$out['state']='Hedef doğrulanamadı';return $out;}
         $out['price']=$r['price'];$out['target_profit']=$r['profit'];return $out;
     }catch(InvalidArgumentException $e){$out['state']='Hesap ayarları geçersiz';return $out;}

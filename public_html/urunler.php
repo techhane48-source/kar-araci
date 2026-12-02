@@ -184,7 +184,7 @@ if($q!==''){
 }
 $cte.="), grouped AS (SELECT s.group_key,MIN(s.id) AS group_id,MAX(s.id) AS newest_id,COUNT(*) AS variants,SUM(CASE WHEN s.cost>0 THEN 1 ELSE 0 END) AS cost_known,MIN(s.price) AS min_price,MAX(s.price) AS max_price FROM scoped s JOIN matched m ON s.group_key=m.group_key GROUP BY s.group_key) ";
 $totalProfit=0.0;$totalCommission=0.0;$totalCount=0;$maliyetsiz=0;
-$totStmt=db()->prepare($cte."SELECT s.marketplace,s.cost,s.price,s.cargo,s.rate,s.kdv,s.cost_vat,s.extra_fee,s.service_fee,s.stopaj,s.stopaj_mode,s.stopaj_rate,s.allow_negative_vat,s.return_rate FROM scoped s JOIN matched m ON s.group_key=m.group_key");
+$totStmt=db()->prepare($cte."SELECT s.user_id,s.barcode,s.marketplace,s.cost,s.price,s.cargo,s.expected_desi,s.en,s.boy,s.yukseklik,s.trendyol_catalog_desi,s.rate,s.trendyol_catalog_commission,s.kdv,s.cost_vat,s.extra_fee,s.service_fee,s.stopaj,s.stopaj_mode,s.stopaj_rate,s.allow_negative_vat,s.return_rate FROM scoped s JOIN matched m ON s.group_key=m.group_key");
 $totStmt->execute($args);
 while($tp=$totStmt->fetch()){
     if((float)$tp['cost']<=0)$maliyetsiz++;
