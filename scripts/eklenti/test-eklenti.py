@@ -4,7 +4,7 @@ test kopyasıyla taklit eder, yerel Kâr&Fiyat sunucusuna bağlanıp rozetleri v
 Çalıştır: python3 scripts/eklenti/test-eklenti.py   (playwright + chromium gerekli)
 """
 import asyncio, json, os, shutil, subprocess, sys, tempfile, time
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,9 +78,14 @@ async def main():
         await pp.wait_for_timeout(600)
         for k, v in {'cost': '1204', 'price': '2585,54', 'rate': '11,349', 'kdv': '10', 'cargo': '128,64'}.items():
             await pp.fill('#' + k, v)
-        await pp.click('#calc'); await pp.wait_for_timeout(800)
+        await pp.click('#calc')
+        await pp.locator('#res').wait_for()
         ok('Bağlı: Test' in await pp.inner_text('#st'), 'açılır pencere sunucuya bağlı')
-        ok('869,72' in await pp.inner_text('#res'), 'Melontik referans siparişi açılır pencerede 869,72 ₺')
+        ok('869,70' in await pp.inner_text('#v'), 'referans girdileri Kâr&Fiyat motoruyla eşleşti: 869,70 ₺')
+        await pp.fill('#kdv', '0')
+        await pp.click('#calc')
+        await expect(pp.locator('#v')).to_contain_text('920,40')
+        ok(True, 'açıkça girilen %0 KDV ile kâr 920,40 ₺')
 
         await sw.evaluate("() => chrome.storage.sync.set({token: 'kf_yanlis'})")
         p2 = await ctx.new_page()

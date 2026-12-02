@@ -26,7 +26,7 @@ jobs:
       - name: Install browser for isolated UI acceptance
         if: matrix.suite == 'http'
         run: |
-          python3 -m pip install playwright==1.52.0
+          python3 -m pip install playwright==1.62.0
           python3 -m playwright install --with-deps chromium
       - name: Run suite (continue after individual failures)
         shell: bash
@@ -68,6 +68,7 @@ jobs:
             http)
               run_test env KAR_BROWSER_TEST=1 python3 scripts/test-http-smoke.py
               run_test python3 scripts/run-legacy-http-tests.py
+              run_test python3 scripts/eklenti/test-eklenti.py
               ;;
             calculator)
               run_test php scripts/test-calculator-matrix.php /tmp/karfiyat-calculator-matrix.json

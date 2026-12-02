@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kâr&Fiyat — Trendyol Net Kâr",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Trendyol Satıcı Paneli'nde komisyon tarifesi, Plus, avantajlı etiket ve flaş sayfalarında her fiyat seçeneğinin net kârını gösterir.",
   "permissions": ["storage"],
   "host_permissions": ["https://partner.trendyol.com/*"],
