@@ -261,14 +261,18 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                             (uid, "trendyol", "invalid-test-seller", 1))
                 con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
                             (uid, "trendyol", "CI-PARTIAL", "CI-PARTIAL-PACKAGE", "Delivered", 200, now, partial_lines, "TRY", "TR"))
+                for package_status in ("Awaiting", "Verified"):
+                    package_id = "CI-PAYMENT-" + package_status
+                    con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                                (uid, "trendyol", package_id, package_id, package_status, 717.74, now, lines, "TRY", "TR"))
             status, page = request("dashboard.php?days=7")
             assert status == 200 and re.search(r'Toplam satış</div><strong[^>]*>₺817,74</strong>', page)
             ciro_command = ["php", "-d", "auto_prepend_file=" + str(prepend), "scripts/reconcile-ciro.php", "7"]
             report = subprocess.run(ciro_command, cwd=root, check=True, capture_output=True, text=True, timeout=10)
-            assert "ciro=817,74 TL · aktif paket=2/2" in report.stdout, report.stdout
+            assert "ciro=817,74 TL · aktif paket=2/4" in report.stdout, report.stdout
             with sqlite3.connect(db) as con:
                 assert con.execute("SELECT COUNT(*) FROM sync_status WHERE user_id=? AND job='orders'", (uid,)).fetchone() == (0,)
-            print("PASS read-only CLI turnover matches dashboard with a partial cancellation")
+            print("PASS read-only CLI turnover matches dashboard with a partial cancellation and pending payments")
             status, page = request("iade-kontrol.php")
             assert status == 200 and "normal iadeler için işlem gerekmez" in page
             with sqlite3.connect(db) as con:

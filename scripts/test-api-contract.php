@@ -26,5 +26,11 @@ $o['cargo_override']=10.0;$o['cargo_source']='Paket tahmini';
 $tests['item level discount sum']=calc_order_profit($o,$products)['ok'];
 $o['currency_code']='EUR';$tests['foreign currency excluded']=!order_is_active_sale($o)&&!calc_order_profit($o,$products)['ok'];
 $o['currency_code']=null;$tests['unknown currency excluded']=!order_is_active_sale($o);
+$o['currency_code']='TRY';
+foreach (['Awaiting', 'Verified'] as $status) {
+    $pending = array_replace($o, ['status' => $status]);
+    $tests["unconfirmed Trendyol payment excluded ($status)"] = !order_is_active_sale($pending) && !calc_order_profit($pending, $products)['ok'];
+}
+$tests['confirmed Trendyol package retained'] = order_is_active_sale(array_replace($o, ['status' => 'Created']));
 foreach($tests as $n=>$ok)echo ($ok?'PASS':'FAIL')." $n\n";
 exit(in_array(false,$tests,true)?1:0);

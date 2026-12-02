@@ -204,7 +204,11 @@ function order_is_domestic_try(array $order): bool
 function order_is_active_sale(array $order): bool
 {
     if (!order_is_domestic_try($order)) return false;
-    return !in_array(strtolower((string)($order['status'] ?? '')), ['cancelled','canceled','unsupplied','returned','undelivered','unpacked'], true);
+    $status = strtolower(trim((string)($order['status'] ?? '')));
+    if (($order['marketplace'] ?? '') === 'trendyol' && in_array($status, ['awaiting', 'verified'], true)) {
+        return false;
+    }
+    return !in_array($status, ['cancelled','canceled','unsupplied','returned','undelivered','unpacked'], true);
 }
 
 function calc_order_profit(array $order, array $byBarcode): array
