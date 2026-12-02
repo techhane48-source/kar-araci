@@ -300,6 +300,13 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                 con.execute("UPDATE trendyol_claim_items SET line_id='L1-RETURNED', group_line_id='L1' WHERE user_id=? AND item_id='CI-ITEM'", (uid,))
             status, csv = request("raporlar.php?r=order&days=7&export=1")
             assert status == 200 and ",358.87," in csv and ",130.00," in csv and "1 adet iade sonrası kalan satış" in csv, csv
+            partial_return_lines[0]["commission_rate"] = None
+            with sqlite3.connect(db) as con:
+                con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (json.dumps(partial_return_lines), uid))
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and ",358.87," in csv and "kalan ürün komisyon oranı eksik" in csv, csv
+            status, page = request("dashboard.php?days=7")
+            assert status == 200 and "Kayıtlı paket toplamından düşülen tutar: ₺458,87" in page
             with sqlite3.connect(db) as con:
                 con.execute("UPDATE orders SET lines=? WHERE user_id=? AND package_number='CI-PACKAGE'", (lines, uid))
                 con.execute("UPDATE trendyol_claim_items SET line_id='L1', group_line_id='' WHERE user_id=? AND item_id='CI-ITEM'", (uid,))

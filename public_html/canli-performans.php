@@ -77,6 +77,7 @@ foreach ($ps->fetchAll() as $p) {
 // Calendar-day display window; provider sync uses modified time separately.
 $weekStart = strtotime('-'.($days-1).' days',strtotime('today'));
 $orders = dashboard_orders(db(), (int)$u['id'], $mp, $weekStart);
+$partialSales = partial_sales_summary($orders);
 $todayStart = strtotime('today');
 $yesterdayStart = $todayStart - 86400;
 $now = time();
@@ -245,6 +246,8 @@ require __DIR__ . '/../includes/header.php';
   <div class="card table-card" style="margin:16px 0" id="period-summary">
     <h2>Son <?=$days?> Gün</h2>
     <p><?=$mp==='trendyol'?'Aktif paket satış tutarı (yurtiçi TL)':'Satış'?>: <b><?=tl($period['sale'])?></b> · Hesaplanabilen tahmini kâr: <b id="period-profit"><?=$period['profitCount']?tl($period['profit']):'—'?></b> · Kâr kapsamı: <?=$period['profitCount']?>/<?=$period['count']?> paket (iptal/iade dahil).</p>
+    <?php if($partialSales['adjusted_count']): ?><p class="hint">Kısmi iade veya iptal eşleşen <?=$partialSales['adjusted_count']?> pakette kalan satış gösteriliyor. Kayıtlı paket toplamından düşülen tutar: <?=tl($partialSales['adjustment'])?>.</p><?php endif; ?>
+    <?php if($partialSales['pending_count']): ?><p class="hint"><?=$partialSales['pending_count']?> pakette kısmi işlem tutarı eşleşmeyi bekliyor. Toplama giren kayıtlı paket tutarı: <?=tl($partialSales['pending_amount'])?>.</p><?php endif; ?>
     <p class="hint">Eksik verili paketler kâr toplamına alınmaz. Hesaplanamayan kâr sıfır değildir.</p>
     <p id="closed-loss-summary">İptal/iade: <?=$closed['count']?> paket · Tahmini zarar: <b><?=$closed['known']?tl($closed['loss']):'—'?></b> (<?=$closed['known']?>/<?=$closed['count']?> paket). Hesaplanabilen zarar dönem kârından bir kez düşülür. Satış ve komisyon sıfır varsayılır; eksik dönüş kargosu mevcut taşıyıcı ve desi verisiyle tahmin edilir, fatura geldiğinde değişir. <a href="iade-kontrol.php">Satılamaz iadeleri işaretle</a>.</p>
     <table>

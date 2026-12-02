@@ -97,6 +97,16 @@ $a=partial_package_estimate($partial,[$partial],[],$freight,[$unit],$counts,[],'
 $t['partial return exact discounted unit removed']=$a['total_price']===160.0&&$a['lines'][0]['quantity']===1&&$a['lines'][0]['discount_details'][0]['lineItemId']==='U2'&&$a['cargo_override']===100.0&&$a['partial_inventory_loss']===0.0;
 $prod=['001'=>['cost'=>50,'kdv'=>20,'rate'=>20],'002'=>['cost'=>30,'kdv'=>20,'rate'=>20]];
 $pr=calc_order_profit($a,$prod);$t['remaining sale commission and freight once']=$pr['ok']&&$pr['commission']===32.0&&$pr['cargo']===100.0&&$pr['cost']===80.0;
+$noFreight=partial_package_estimate($partial,[$partial],[],[],[$unit],$counts,[],'123',[]);
+$t['confirmed return reduces sales while freight is pending']=$noFreight['total_price']===160.0&&$noFreight['original_total_price']===230.0&&!isset($noFreight['partial_sale_unverified'])&&!calc_order_profit($noFreight,$prod)['ok'];
+$subsidized=$partial;
+$subsidized['lines'][0]['discount_details'][0]['lineItemTyDiscount']=11.0;
+$a=partial_package_estimate($subsidized,[$subsidized],[],$freight,[$unit],$counts,[],'123',[]);
+$t['verified net item amount adjusts sales when platform subsidy blocks profit']=$a['total_price']===160.0&&!isset($a['partial_sale_unverified'])&&!calc_order_profit($a,$prod)['ok'];
+$subsidized['lines'][0]['platform_discount']=11.0;
+$subsidized['lines'][0]['discount_details']=[];
+$a=partial_package_estimate($subsidized,[$subsidized],[],$freight,[$unit],$counts,[],'123',[]);
+$t['discounted returned unit without a unit price remains unverified']=$a['total_price']===230&&$a['partial_sale_unverified']===true;
 $badCheck=array_replace($exception,['line_id'=>'U1','group_line_id'=>'L1']);
 $a=partial_package_estimate($partial,[$partial],[],$freight,[$unit],$counts,['I1'=>$badCheck],'123',[]);
 $damaged=calc_order_profit($a,$prod);$t['partial damaged unit cost only once']=$damaged['ok']&&$damaged['cost']===130.0&&abs($damaged['profit']-$pr['profit']+50)<0.001;
@@ -106,4 +116,19 @@ $t['already net partial cancel not double deducted']=$a['total_price']===160.0&&
 $t['partial cancel originally gross also supported']=partial_package_estimate(array_replace($cancelPart,['total_price'=>230]),[$cancelPart],[],[],[],[],[],'123',[])['total_price']===160.0;
 $t['partial duplicate claim rejected']=isset(partial_package_estimate($partial,[$partial],[],$freight,[$unit,array_replace($unit,['item_id'=>'I2'])],$counts,[],'123',[])['partial_error']);
 $t['partial different unit discount not guessed']=isset(partial_package_estimate($partial,[$partial],[],$freight,[array_replace($unit,['line_id'=>'L1'])],$counts,[],'123',[])['partial_error']);
+$db->exec("INSERT INTO integration_bindings(user_id,marketplace,seller_id,stage) VALUES(1,'trendyol','123',1)");
+$splitA = array_replace($delivered, ['order_number' => 'SPLIT', 'package_number' => 'SPLIT-A', 'total_price' => 100, 'lines' => [
+    ['line_id' => 'SPLIT-LINE', 'barcode' => '001', 'quantity' => 1, 'price' => 100],
+]]);
+$splitB = array_replace($splitA, ['package_number' => 'SPLIT-B']);
+$insertSplit = $db->prepare("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(1,'trendyol',?,?,?,?,?,?,'TRY','TR')");
+foreach ([$splitA, $splitB] as $package) {
+    $insertSplit->execute(['SPLIT', $package['package_number'], 'Delivered', 100, $now, json_encode($package['lines'])]);
+}
+$splitAccepted = array_replace($c, ['claim_id' => 'SPLIT-C', 'item_id' => 'SPLIT-I', 'order_number' => 'SPLIT', 'outbound_package' => 'SPLIT-A', 'line_id' => 'SPLIT-LINE']);
+$withdrawn = array_replace($splitAccepted, ['claim_id' => 'SPLIT-WC', 'item_id' => 'SPLIT-WI', 'status' => 'Cancelled']);
+persist_claims($db, 1, [$splitAccepted, $withdrawn]);
+[$returnedPackage, $retainedPackage] = closed_package_loss_overlay($db, 1, [$splitA, $splitB]);
+$t['verified fully returned split package excluded without allocating shared costs'] =
+    isset($returnedPackage['closed_loss']) && $returnedPackage['closed_loss']['loss']===null && !isset($retainedPackage['closed_loss']);
 foreach($t as $n=>$ok)echo ($ok?'PASS':'FAIL')." $n\n";exit(in_array(false,$t,true)?1:0);

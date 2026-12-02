@@ -32,3 +32,19 @@ function dashboard_counts_order_as_sale(array $order): bool
 {
     return !isset($order['closed_loss']) && order_is_active_sale($order);
 }
+
+function partial_sales_summary(array $orders): array
+{
+    $summary = ['adjusted_count' => 0, 'adjustment' => 0.0, 'pending_count' => 0, 'pending_amount' => 0.0];
+    foreach ($orders as $order) {
+        if (!dashboard_counts_order_as_sale($order)) continue;
+        if (!empty($order['partial_sale_unverified'])) {
+            $summary['pending_count']++;
+            $summary['pending_amount'] += (float)$order['total_price'];
+        } elseif (isset($order['original_total_price'])) {
+            $summary['adjusted_count']++;
+            $summary['adjustment'] += max(0.0, (float)$order['original_total_price'] - (float)$order['total_price']);
+        }
+    }
+    return $summary;
+}

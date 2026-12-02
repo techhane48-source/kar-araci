@@ -39,6 +39,7 @@ $expenseEvidence=$mp==='trendyol'?period_expense_evidence(db(),(int)$u['id'],$fr
 $returnOverview=$mp==='trendyol'?return_inventory_period(db(),(int)$u['id'],$fromTs,time()+1):null;
 $tariffState=$mp==='trendyol'?cargo_tariff_status(cargo_tariffs(),(new DateTimeImmutable('now',new DateTimeZone('Europe/Istanbul')))->format('Y-m-d')):null;
 $orders = dashboard_orders(db(), (int)$u['id'], $mp, $fromTs);
+$partialSales = partial_sales_summary($orders);
 $closedCount=0;$closedKnown=0;$closedLoss=0.0;
 // Aggregasyon
 $ciro = 0.0; $maliyetliCiro = 0.0;
@@ -126,6 +127,8 @@ require __DIR__ . '/../includes/header.php';
     <?php ui_kpi('orders','Satış paketi',$orders?number_format($siparis,0,',','.'):'—',$urunAdet.' ürün adedi');?>
     <?php ui_kpi('price','Tahmini kâr marjı',$maliyetliSiparis>0?'%'.number_format($karSatis,1,',','.'):'—','Hesaplanabilen satış üzerinden',$karSatis<0?'neg':'');?>
   </section>
+  <?php if($partialSales['adjusted_count']): ?><p class="hint">Kısmi iade veya iptal eşleşen <?=$partialSales['adjusted_count']?> pakette kalan satış gösteriliyor. Kayıtlı paket toplamından düşülen tutar: <?=tl($partialSales['adjustment'])?>.</p><?php endif; ?>
+  <?php if($partialSales['pending_count']): ?><p class="hint"><?=$partialSales['pending_count']?> pakette kısmi işlem tutarı eşleşmeyi bekliyor. Toplama giren kayıtlı paket tutarı: <?=tl($partialSales['pending_amount'])?>.</p><?php endif; ?>
   <?php $excludedCurrency=count(array_filter($orders,static fn($o)=>!order_is_domestic_try($o))); if($excludedCurrency): ?><p class="hint"><?= $excludedCurrency ?> paket ülke/para birimi doğrulanmadığından TL cirosuna dahil edilmedi. Eski kayıtları tekrar senkronize edin.</p><?php endif; ?>
   <p class="hint">Kâr tahmini <?= $maliyetliSiparis ?>/<?= $siparis ?> aktif paket ve <?=$closedKnown?>/<?=$closedCount?> iptal/iade üzerinden. İptal/iade tahmini zarar: <?= $closedKnown?tl($closedLoss):'—' ?> (bir kez düşüldü). Reklam, ceza ve diğer mağaza giderleri henüz kesin net kâra işlenmiyor.</p>
   <div class="ui-dashboard-grid">
