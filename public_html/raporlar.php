@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/dashboard_orders.php';
 $u = require_login();
 
 $mps = array_column(db()->query("SELECT marketplace FROM integrations WHERE user_id = {$u['id']}")->fetchAll(), 'marketplace');
@@ -24,7 +25,7 @@ foreach (db()->query("SELECT * FROM products WHERE user_id = {$u['id']} AND mark
 }
 
 // Siparişler
-$orders = db()->query("SELECT * FROM orders WHERE user_id = {$u['id']} AND marketplace = " . db()->quote($mp) . " AND order_date >= $fromTs ORDER BY order_date DESC")->fetchAll();
+$orders = report_order_rows(db(), (int)$u['id'], $mp, $fromTs, strtotime('tomorrow'));
 foreach ($orders as &$o) $o['lines'] = json_decode($o['lines'] ?? '[]', true) ?: [];
 unset($o);
 $orders=cost_history_overlay(db(),(int)$u['id'],$orders);

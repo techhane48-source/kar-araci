@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/dashboard_orders.php';
 
 $u = require_login();
 $pro = is_pro($u);
@@ -75,12 +76,7 @@ foreach ($ps->fetchAll() as $p) {
 
 // Calendar-day display window; provider sync uses modified time separately.
 $weekStart = strtotime('-'.($days-1).' days',strtotime('today'));
-$rangeEnd=strtotime('tomorrow');
-$q = db()->prepare("SELECT * FROM orders WHERE user_id = ? AND marketplace = ? AND order_date >= ? AND order_date < ? ORDER BY order_date DESC,id DESC");
-$q->execute([$u['id'], $mp, $weekStart,$rangeEnd]);
-$orders = commission_profit_overlay(db(),(int)$u['id'],cargo_profit_overlay(db(),(int)$u['id'],cost_history_overlay(db(),(int)$u['id'],$q->fetchAll())));
-
-$orders=closed_package_loss_overlay(db(),(int)$u['id'],$orders);
+$orders = dashboard_orders(db(), (int)$u['id'], $mp, $weekStart);
 $todayStart = strtotime('today');
 $yesterdayStart = $todayStart - 86400;
 $now = time();

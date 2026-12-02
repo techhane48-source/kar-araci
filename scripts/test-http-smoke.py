@@ -61,9 +61,10 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                 con.execute("INSERT INTO integration_bindings(user_id,marketplace,seller_id,stage) VALUES(?,?,?,?)", (uid,"trendyol","123",1))
                 con.execute("UPDATE products SET barcode='CI001' WHERE user_id=? AND name='CI product'", (uid,))
                 now=int(time.time())
+                trend_order_date = now + 3 * 3600
                 lines=json.dumps([{"barcode":"CI001","quantity":1,"price":717.74,"line_id":"L1","commission_rate":19,"vat_rate":20,"cost_snapshot":400,"cost_vat_snapshot":10}])
                 con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code,last_modified_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                            (uid,"trendyol","CI-ORDER","CI-PACKAGE","Delivered",717.74,now,lines,"TRY","TR",now*1000))
+                            (uid,"trendyol","CI-ORDER","CI-PACKAGE","Delivered",717.74,trend_order_date,lines,"TRY","TR",now*1000))
                 raw=json.dumps({"id":"CI-INVOICE","sellerId":123,"affiliate":"TRENDYOLTR","country":"TR","debt":65,"credit":0})
                 con.execute("INSERT INTO trendyol_financial_documents(user_id,external_id,query_type,transaction_type,transaction_date,raw_json) VALUES(?,?,?,?,?,?)",
                             (uid,"CI-INVOICE","DeductionInvoices","Kargo Faturası",now,raw))
@@ -85,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             with sqlite3.connect(db) as con:
                 con.executemany(
                     "INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    [(uid, "trendyol", f"CI-GAP-{i:02d}", f"CI-GAP-PACKAGE-{i:02d}", "Delivered", 24.50, now - i, "[]", "TRY", "TR") for i in range(1, 52)],
+                    [(uid, "trendyol", f"CI-GAP-{i:02d}", f"CI-GAP-PACKAGE-{i:02d}", "Delivered", 24.50, trend_order_date - i, "[]", "TRY", "TR") for i in range(1, 52)],
                 )
             status, page = request("raporlar.php?r=order&days=7&uncalculated=1&page=2")
             assert status == 200 and "CI-GAP-51" in page and "CI-ORDER" not in page
@@ -118,7 +119,7 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                 other_uid = con.execute("SELECT id FROM users WHERE email=?", (other_email,)).fetchone()[0]
                 con.execute(
                     "INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (other_uid, "trendyol", "CI-OTHER-STORE", "CI-PACKAGE", "Delivered", 229.35, now, "[]", "TRY", "TR"),
+                    (other_uid, "trendyol", "CI-OTHER-STORE", "CI-PACKAGE", "Delivered", 229.35, trend_order_date, "[]", "TRY", "TR"),
                 )
             for session, own_order, foreign_order in (
                 (opener, "CI-ORDER", "CI-OTHER-STORE"),
@@ -236,9 +237,9 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             with sqlite3.connect(db) as con:
                 for i in range(52):
                     con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code,last_modified_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                                (uid,"trendyol",f"CI-OLD-{i:02}",f"CI-POLD-{i:02}","Cancelled",100,now-20*86400,lines,"TRY","TR",now*1000))
+                                (uid,"trendyol",f"CI-OLD-{i:02}",f"CI-POLD-{i:02}","Cancelled",100,trend_order_date-20*86400,lines,"TRY","TR",now*1000))
                 con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code,last_modified_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                            (uid,"trendyol","CI-OLDER-UNKNOWN","CI-PUNKNOWN","Created",100,now-21*86400,lines,"TRY","TR",now*1000))
+                            (uid,"trendyol","CI-OLDER-UNKNOWN","CI-PUNKNOWN","Created",100,trend_order_date-21*86400,lines,"TRY","TR",now*1000))
             status, page=request("canli-performans.php?days=7")
             assert status==200 and "CI-OLD-" not in page
             status, page=request("canli-performans.php?days=30")
@@ -260,19 +261,26 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                 con.execute("INSERT INTO integrations(user_id,marketplace,seller_id,stage) VALUES(?,?,?,?)",
                             (uid, "trendyol", "invalid-test-seller", 1))
                 con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                            (uid, "trendyol", "CI-PARTIAL", "CI-PARTIAL-PACKAGE", "Delivered", 200, now, partial_lines, "TRY", "TR"))
+                            (uid, "trendyol", "CI-PARTIAL", "CI-PARTIAL-PACKAGE", "Delivered", 200, trend_order_date, partial_lines, "TRY", "TR"))
                 for package_status in ("Awaiting", "Verified"):
                     package_id = "CI-PAYMENT-" + package_status
                     con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                                (uid, "trendyol", package_id, package_id, package_status, 717.74, now, lines, "TRY", "TR"))
+                                (uid, "trendyol", package_id, package_id, package_status, 717.74, trend_order_date, lines, "TRY", "TR"))
+                local_midnight = datetime.now(ZoneInfo("Europe/Istanbul")).replace(hour=0, minute=0, second=0, microsecond=0)
+                period_start = int(local_midnight.timestamp()) - 6 * 86400 + 3 * 3600
+                for package_id, order_date in (("CI-PREVIOUS-DAY", period_start - 1), ("CI-PERIOD-START", period_start)):
+                    con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                                (uid, "trendyol", package_id, package_id, "Delivered", 25, order_date, "[]", "TRY", "TR"))
             status, page = request("dashboard.php?days=7")
-            assert status == 200 and re.search(r'Toplam satış</div><strong[^>]*>₺817,74</strong>', page)
+            assert status == 200 and re.search(r'Toplam satış</div><strong[^>]*>₺842,74</strong>', page)
             ciro_command = ["php", "-d", "auto_prepend_file=" + str(prepend), "scripts/reconcile-ciro.php", "7"]
             report = subprocess.run(ciro_command, cwd=root, check=True, capture_output=True, text=True, timeout=10)
-            assert "ciro=817,74 TL · aktif paket=2/4" in report.stdout, report.stdout
+            assert "ciro=842,74 TL · aktif paket=3/5" in report.stdout, report.stdout
+            status, csv = request("raporlar.php?r=order&days=7&export=1")
+            assert status == 200 and "CI-PERIOD-START" in csv and "CI-PREVIOUS-DAY" not in csv, csv
             with sqlite3.connect(db) as con:
                 assert con.execute("SELECT COUNT(*) FROM sync_status WHERE user_id=? AND job='orders'", (uid,)).fetchone() == (0,)
-            print("PASS read-only CLI turnover matches dashboard with a partial cancellation and pending payments")
+            print("PASS dashboard, reports and CLI share the Trendyol midnight boundary")
             status, page = request("iade-kontrol.php")
             assert status == 200 and "normal iadeler için işlem gerekmez" in page
             with sqlite3.connect(db) as con:
