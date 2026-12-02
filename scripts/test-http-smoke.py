@@ -272,7 +272,7 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
                     con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
                                 (uid, "trendyol", package_id, package_id, "Delivered", 25, order_date, "[]", "TRY", "TR"))
             status, page = request("dashboard.php?days=7")
-            assert status == 200 and re.search(r'Toplam satış</div><strong[^>]*>₺842,74</strong>', page)
+            assert status == 200 and re.search(r'Aktif paket satış tutarı</div><strong[^>]*>₺842,74</strong>', page)
             ciro_command = ["php", "-d", "auto_prepend_file=" + str(prepend), "scripts/reconcile-ciro.php", "7"]
             report = subprocess.run(ciro_command, cwd=root, check=True, capture_output=True, text=True, timeout=10)
             assert "ciro=842,74 TL · aktif paket=3/5" in report.stdout, report.stdout

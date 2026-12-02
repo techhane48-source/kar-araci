@@ -168,7 +168,7 @@ require __DIR__ . '/../includes/header.php';
   <p class="hint">Son sipariş güncellemesi: <?= $lastOrdersSync > 0 ? date("d.m.Y H:i", $lastOrdersSync) : "Henüz yok" ?><?= $lastOrdersSync > 0 && $lastOrdersSync < time()-900 ? " — veriler eski olabilir" : "" ?>.</p>
   <?php if($mp==='trendyol'): ?><p class="hint"><?= h(sync_coverage_label(db(),(int)$u['id'],$mp,'orders_modified',$weekStart,time())) ?> Sipariş aralığı son güncelleme tarihine göredir; oluşturulma tarihi kapsamı garanti edilmez.</p><?php endif; ?>
   <section class="ui-kpi-grid" aria-label="Bugünkü satışlar">
-    <?php ui_kpi('wallet','Bugün satış',tl($today['sale']),'Bugün · aktif satışlar');?>
+    <?php ui_kpi('wallet',$mp==='trendyol'?'Bugün aktif paket satış tutarı':'Bugün satış',tl($today['sale']),$mp==='trendyol'?'Yurtiçi TL':'Bugün · aktif satışlar');?>
     <?php ui_kpi('finance','Bugün tahmini kâr',$today['profitCount']?tl($today['profit']):'—',$today['profitCount'].'/'.$today['count'].' paket hesaplandı',$today['profit']<0?'neg':'');?>
     <?php ui_kpi('orders','Bugünkü paketler',(string)$today['count'],'İptal ve iadeler dahil');?>
     <?php ui_kpi('price','Tahmini kâr marjı',$avgMargin===null?'—':'%'.number_format($avgMargin,1,',','.'),'Hesaplanabilen satış üzerinden');?>
@@ -244,7 +244,7 @@ require __DIR__ . '/../includes/header.php';
 
   <div class="card table-card" style="margin:16px 0" id="period-summary">
     <h2>Son <?=$days?> Gün</h2>
-    <p>Satış: <b><?=tl($period['sale'])?></b> · Hesaplanabilen tahmini kâr: <b id="period-profit"><?=$period['profitCount']?tl($period['profit']):'—'?></b> · Kâr kapsamı: <?=$period['profitCount']?>/<?=$period['count']?> paket (iptal/iade dahil).</p>
+    <p><?=$mp==='trendyol'?'Aktif paket satış tutarı (yurtiçi TL)':'Satış'?>: <b><?=tl($period['sale'])?></b> · Hesaplanabilen tahmini kâr: <b id="period-profit"><?=$period['profitCount']?tl($period['profit']):'—'?></b> · Kâr kapsamı: <?=$period['profitCount']?>/<?=$period['count']?> paket (iptal/iade dahil).</p>
     <p class="hint">Eksik verili paketler kâr toplamına alınmaz. Hesaplanamayan kâr sıfır değildir.</p>
     <p id="closed-loss-summary">İptal/iade: <?=$closed['count']?> paket · Tahmini zarar: <b><?=$closed['known']?tl($closed['loss']):'—'?></b> (<?=$closed['known']?>/<?=$closed['count']?> paket). Hesaplanabilen zarar dönem kârından bir kez düşülür. Satış ve komisyon sıfır varsayılır; eksik dönüş kargosu mevcut taşıyıcı ve desi verisiyle tahmin edilir, fatura geldiğinde değişir. <a href="iade-kontrol.php">Satılamaz iadeleri işaretle</a>.</p>
     <table>

@@ -121,7 +121,7 @@ require __DIR__ . '/../includes/header.php';
 
   <?php if(!$orders):?><section class="card ui-empty"><h2><?=$hasIntegration?'Bu dönemde kayıtlı sipariş yok':'Mağazanızı bağlayın'?></h2><p class="ui-muted"><?=$hasIntegration?'Farklı tarih aralığı seçin veya siparişlerinizi güncelleyin.':'Sipariş ve kâr bilgilerinizi görmek için Trendyol mağazanızı bağlayın.'?></p><a class="btn-primary" href="<?=$hasIntegration?'canli-performans.php':'magaza.php'?>"><?=$hasIntegration?'Siparişlere git':'Mağazamı bağla'?></a></section><?php endif;?>
   <section class="ui-kpi-grid" aria-label="Satış ve kâr göstergeleri">
-    <?php ui_kpi('wallet','Toplam satış',$orders?tl($ciro):'—',$aralikLabel.' · aktif paketler');?>
+    <?php ui_kpi('wallet',$mp==='trendyol'?'Aktif paket satış tutarı':'Toplam satış',$orders?tl($ciro):'—',$aralikLabel.($mp==='trendyol'?' · yurtiçi TL':' · aktif paketler'));?>
     <?php ui_kpi('finance','Tahmini Sipariş Kârı',$maliyetliSiparis+$closedKnown>0?tl($netKar):'—',$maliyetliSiparis.'/'.$siparis.' aktif paket hesaplandı',$netKar<0?'neg':'');?>
     <?php ui_kpi('orders','Satış paketi',$orders?number_format($siparis,0,',','.'):'—',$urunAdet.' ürün adedi');?>
     <?php ui_kpi('price','Tahmini kâr marjı',$maliyetliSiparis>0?'%'.number_format($karSatis,1,',','.'):'—','Hesaplanabilen satış üzerinden',$karSatis<0?'neg':'');?>
