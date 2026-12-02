@@ -3,7 +3,7 @@
 #
 #   bash canli-guncelle.sh incele  <surum.tar.gz>   # hiçbir şeyi değiştirmez: yapı, sürüm farkı, veritabanı sayıları
 #   bash canli-guncelle.sh yayinla <surum.tar.gz>   # yedek → test → canlı veritabanı kopyasında deneme → yayın → kontrol → hata olursa geri dönüş
-#   bash canli-guncelle.sh geri-al <yedek-klasoru>  # bir yedeğe elle geri dönüş
+#   bash canli-guncelle.sh geri-al <yedek-klasoru>  # uygulama kodunu elle geri alır
 #
 # Korunanlar: data/ (app.sqlite: üyeler, mağaza bağlantıları, ürün maliyetleri; .enc-key: şifreleme anahtarı),
 # includes/config.php (canlıdaki ayarlar), public_html/.htaccess (yalnız eksik satır eklenir).
@@ -36,7 +36,7 @@ db_stats() { # $1 = veritabanı yolu → satır sayıları ve maliyet toplamı (
 backup_db() { # $1 kaynak, $2 hedef — SQLite çevrimiçi yedek (kilitli yazmaları bekler)
   SRC="$1" DST="$2" "$PHP" -r '
     $src = getenv("SRC"); $dst = getenv("DST");
-    if (class_exists("SQLite3")) { $a = new SQLite3($src); $b = new SQLite3($dst); if (!$a->backup($b)) exit(1); $b->close(); $a->close(); }
+    if (class_exists("SQLite3")) { $a = new SQLite3($src, SQLITE3_OPEN_READONLY); $b = new SQLite3($dst); $a->busyTimeout(5000); $b->busyTimeout(5000); if (!$a->backup($b)) exit(1); $b->close(); $a->close(); }
     else { $p = new PDO("sqlite:" . $src); $p->exec("VACUUM INTO " . $p->quote($dst)); }'
 }
 
@@ -53,10 +53,23 @@ cleanup() { [ -n "$STAGE" ] && rm -rf "$STAGE"; [ -n "$TRY" ] && rm -f "$TRY"; t
 trap cleanup EXIT
 
 unpack_release() { # $1 tar.gz → $STAGE
-  STAGE="$ROOT/.surum-$TS"
-  mkdir -p "$STAGE"
+  STAGE="$(mktemp -d "$ROOT/.surum-$TS-XXXXXX")"
   tar xzf "$1" -C "$STAGE"
   [ -f "$STAGE/includes/functions.php" ] && [ -f "$STAGE/public_html/index.php" ] || die "sürüm paketi eksik"
+}
+
+install_code() {
+  local d
+  for d in includes public_html scripts; do
+    [ -d "$STAGE/$d" ] || continue
+    mkdir -p "$ROOT/$d" || return 1
+    (cd "$STAGE/$d" && tar cf - .) | (cd "$ROOT/$d" && tar xf -) || return 1
+  done
+}
+
+rollback_release() {
+  bash "$SELF" geri-al "$BK" || die "kod geri yüklenemedi; yedek: $BK"
+  exit 2
 }
 
 case "$CMD" in
@@ -87,14 +100,16 @@ incele)
 yayinla)
   [ -f "$ARG" ] || die "kullanım: $0 yayinla <surum.tar.gz>"
   check_layout
-  BK="$BACKUPS/$TS"; mkdir -p "$BK"; chmod 700 "$BACKUPS" "$BK"
+  mkdir -p "$BACKUPS"; chmod 700 "$BACKUPS"
+  BK="$(mktemp -d "$BACKUPS/$TS-XXXXXX")"
 
   say "1/7 Yedek → $BK"
   tar czf "$BK/kod.tar.gz" -C "$ROOT" includes public_html $( [ -d "$ROOT/scripts" ] && echo scripts )
   backup_db "$ROOT/data/app.sqlite" "$BK/app.sqlite"
-  cp -p "$ROOT/data/.enc-key" "$BK/.enc-key" 2>/dev/null || echo "   (data/.enc-key yok — mağaza bağlantısı hiç kurulmamış olabilir)"
-  BEFORE="$(db_stats "$ROOT/data/app.sqlite")"; echo "$BEFORE" > "$BK/once.txt"
-  [ "$(db_stats "$BK/app.sqlite")" = "$BEFORE" ] || die "yedek veritabanı canlıyla aynı değil, durduruldu"
+  if [ -f "$ROOT/data/.enc-key" ]; then
+    cp -p "$ROOT/data/.enc-key" "$BK/.enc-key"
+  fi
+  BEFORE="$(db_stats "$BK/app.sqlite")"; echo "$BEFORE" > "$BK/once.txt"
   echo "   veritabanı: $BEFORE"; ls -la "$BK"
 
   say "2/7 Paket açılıyor ve sözdizimi kontrolü"
@@ -140,12 +155,17 @@ yayinla)
     mv "$NEWHT.canli" "$NEWHT"
   fi
   mkdir -p "$ROOT/data/uploads"; chmod 700 "$ROOT/data/uploads"
-  for d in includes public_html scripts; do mkdir -p "$ROOT/$d"; (cd "$STAGE/$d" && tar cf - .) | (cd "$ROOT/$d" && tar xf -); done
+  (cd "$STAGE" && for d in includes public_html scripts; do
+    if [ -d "$d" ]; then find "$d" -type f || exit 1; fi
+  done) > "$BK/surum-dosyalari.txt"
+  if ! install_code; then
+    say "Kod kopyalanamadı → önceki sürüme dönülüyor"
+    rollback_release
+  fi
   echo "   kod kopyalandı"
 
   say "6/7 Kontrol"
   FAIL=""
-  LIVE="$(db_stats "$ROOT/data/app.sqlite")"; [ "$LIVE" = "$BEFORE" ] || FAIL="$FAIL veritabani($LIVE)"
   ROOT="$ROOT" "$PHP" -r 'require getenv("ROOT") . "/includes/functions.php"; db(); echo "   uygulama yüklendi\n";' || FAIL="$FAIL uygulama"
   for path in / /giris.php; do
     c="$(http_code "$SITE$path")"; echo "   $path → $c"; case "$c" in 200|301|302) ;; *) FAIL="$FAIL $path=$c";; esac
@@ -162,15 +182,14 @@ yayinla)
     c="$(http_code -X POST "$SITE/api-eklenti.php" -d '{}')"; echo "   /api-eklenti.php (anahtarsız) → $c"; [ "$c" = 401 ] || FAIL="$FAIL api=$c"
   fi
   ERRLOG=""; for f in "$ROOT/public_html/error_log" "$ROOT/logs/error_log"; do [ -f "$f" ] && ERRLOG="$f"; done
-  if [ -n "$ERRLOG" ]; then
-    NEWERR="$(find "$ERRLOG" -newer "$BK/once.txt" >/dev/null 2>&1 && tail -n 50 "$ERRLOG" | grep -E "PHP (Fatal|Parse)" | tail -5 || true)"
+  if [ -n "$ERRLOG" ] && [ "$ERRLOG" -nt "$BK/once.txt" ]; then
+    NEWERR="$(tail -n 50 "$ERRLOG" | grep -E "PHP (Fatal|Parse)" | tail -5 || true)"
     [ -n "$NEWERR" ] && { echo "$NEWERR"; FAIL="$FAIL php_hata"; }
   fi
 
   if [ -n "$FAIL" ]; then
     say "7/7 HATA:$FAIL → önceki sürüme dönülüyor"
-    bash "$SELF" geri-al "$BK"
-    exit 2
+    rollback_release
   fi
   echo "$TS" > "$BK/yayinlandi.txt"
   say "7/7 Yayında. Yedek: $BK"
@@ -180,23 +199,22 @@ yayinla)
 geri-al)
   BK="${ARG%/}"; [ -f "$BK/kod.tar.gz" ] || die "kullanım: $0 geri-al <yedek-klasoru>"
   say "Kod geri yükleniyor ← $BK"
-  tmp="$ROOT/.geri-$TS"; mkdir -p "$tmp"; tar xzf "$BK/kod.tar.gz" -C "$tmp"
-  for d in includes public_html scripts; do
-    [ -d "$tmp/$d" ] || continue
-    # yeni sürümün eklediği dosyalar kaldırılır, eskiler geri yazılır (kullanıcı yüklemeleri data/ altında, etkilenmez)
-    (cd "$ROOT/$d" && find . -type f) | while read -r f; do [ -f "$tmp/$d/$f" ] || rm -f "$ROOT/$d/$f"; done
-    (cd "$tmp/$d" && tar cf - .) | (cd "$ROOT/$d" && tar xf -)
-  done
-  rm -rf "$tmp"
-  NOW="$(db_stats "$ROOT/data/app.sqlite")"; WAS="$(cat "$BK/once.txt" 2>/dev/null || true)"
-  if [ -n "$WAS" ] && [ "$NOW" != "$WAS" ]; then
-    echo "   veritabanı farklı ($NOW) → yedekten geri yükleniyor"
-    cp -p "$ROOT/data/app.sqlite" "$BK/app.sqlite.hatali-$TS"
-    backup_db "$BK/app.sqlite" "$ROOT/data/app.sqlite"
+  STAGE="$(mktemp -d "$ROOT/.geri-$TS-XXXXXX")"
+  tar xzf "$BK/kod.tar.gz" -C "$STAGE"
+  [ -d "$STAGE/includes" ] && [ -d "$STAGE/public_html" ] || die "kod yedeği eksik"
+  if [ -f "$BK/surum-dosyalari.txt" ]; then
+    for d in includes public_html scripts; do
+      [ -d "$ROOT/$d" ] || continue
+      (cd "$ROOT" && find "$d" -type f) | while IFS= read -r f; do
+        if [ ! -f "$STAGE/$f" ] && grep -Fxq -- "$f" "$BK/surum-dosyalari.txt"; then
+          rm -f "$ROOT/$f"
+        fi
+      done
+    done
   fi
-  [ -f "$BK/.enc-key" ] && ! cmp -s "$BK/.enc-key" "$ROOT/data/.enc-key" && cp -p "$BK/.enc-key" "$ROOT/data/.enc-key"
+  install_code || die "kod yedeği kopyalanamadı"
   for path in / /giris.php; do echo "   $path → $(http_code "$SITE$path")"; done
-  say "Önceki sürüme dönüldü"
+  say "Önceki uygulama kodu geri yüklendi. Veritabanı ve şifreleme anahtarı korundu."
   ;;
 
 *)

@@ -113,9 +113,10 @@ For low-value original packages, the secondary barem table rechecked through 27 
   - paket canlıdaki bir PHP dosyasını içermiyorsa durur (eski bir dalın canlıyı geri götürmesini engeller)
   - testler ve canlı veritabanının kopyasında göç denemesi; üye, mağaza bağlantısı, ürün, sipariş, hakediş sayıları,
     maliyet toplamı ve şifreli bağlantı özeti değişirse durur
-  - `data/` hiç değiştirilmez; `includes/config.php` ve `public_html/.htaccess` canlıdaki kalır
-  - yayın sonrası ana sayfa, giriş ve tüm sayfalar 5xx için taranır; hata varsa önceki sürüme döner
+  - mevcut `includes/config.php` korunur. Canlı `public_html/.htaccess` dosyasına gerekirse eklenti yetkilendirme satırı eklenir
+  - yayın sonrası ana sayfa, giriş ve diğer sayfalar kontrol edilir. Hata halinde uygulama kodu geri alınır
 - GitHub Actions'ta "Yayın öncesi testler" her push'ta aynı testleri çalıştırır.
 - Kurulum (bir kez, sunucuda): `bash scripts/deploy/oto-yayin-kur.sh`
-- Elle geri dönüş: `bash ~/karfiyat-yayin/canli-guncelle.sh geri-al ~/karfiyat-yedekler/<zaman>`
+- Elle kod geri dönüşü `bash ~/karfiyat-yayin/canli-guncelle.sh geri-al ~/karfiyat-yedekler/<yedek>` ile yapılır.
+  Geri dönüş canlı SQLite veritabanını ve şifreleme anahtarını korur. Veritabanı kurtarması ayrı bir işlemdir.
 - Başarısız yayın aynı commit için tekrar denenmez; düzeltme push'lanınca yeniden dener.

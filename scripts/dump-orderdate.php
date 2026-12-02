@@ -3,20 +3,41 @@
 declare(strict_types=1);
 /**
  * Ham orderDate/lastModifiedDate formatını basar (SALT OKUNUR, hiçbir şeyi değiştirmez).
- * Sunucuda: php scripts/dump-orderdate.php
+ * Sunucuda: php scripts/dump-orderdate.php [--user-id=1]
  */
-require_once __DIR__ . '/../includes/functions.php';
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
-$db = db();
-$integration = null;
+require_once __DIR__ . '/../includes/verify_trendyol.php';
+
+$usage = "Kullanım: php scripts/dump-orderdate.php [--user-id=1]\n";
+if ($argc === 2 && $argv[1] === '--help') {
+    echo $usage;
+    exit(0);
+}
+$uid = null;
+if ($argc > 1) {
+    $uid = $argc === 2 && str_starts_with($argv[1], '--user-id=')
+        ? filter_var(substr($argv[1], strlen('--user-id=')), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+    if ($uid === false) {
+        fwrite(STDERR, $usage);
+        exit(1);
+    }
+}
+
 try {
-    $integration = $db->query("SELECT * FROM integrations WHERE marketplace='trendyol' ORDER BY user_id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-} catch (Throwable $e) { /* */ }
-
-if (!$integration) { fwrite(STDERR, "Trendyol entegrasyonu yok\n"); exit(1); }
-
-$client = integration_client($integration);
-if (!method_exists($client, 'getOrders')) { fwrite(STDERR, "getOrders yok\n"); exit(1); }
+    $db = verify_open_db(DB_PATH);
+    $credentials = verify_saved_credentials($db, DB_PATH, $uid);
+} catch (Throwable $e) {
+    fwrite(STDERR, "Trendyol bağlantısı yüklenemedi. Mağaza seçimini (--user-id), veritabanını ve şifreleme anahtarını kontrol edin.\n");
+    exit(1);
+}
+$client = new TrendyolClient($credentials['seller'], $credentials['key'], $credentials['secret'], $credentials['stage']);
+$uid = $credentials['uid'];
+unset($credentials);
 
 $start = date('c', time() - 86400 * 2);
 $end = date('c', time());
@@ -26,11 +47,8 @@ if (empty($res['ok'])) { fwrite(STDERR, "getOrders hata: " . ($res['error'] ?? '
 $orders = $res['orders'] ?? [];
 if (!$orders) { echo "Son 2 günde paket yok.\n"; exit(0); }
 
-$n = 0;
-foreach ($orders as $o) {
-    if ($n >= 3) break;
-    $n++;
-    // Ham alanlar — orderDate zaten trendyol.php'de 'totalPrice' ile normalize edildi; orderDate HAM geçiyor
+$storedDate = $db->prepare("SELECT order_date FROM orders WHERE user_id=? AND marketplace='trendyol' AND package_number=?");
+foreach (array_slice($orders, 0, 3) as $o) {
     $od = $o['orderDate'] ?? null;
     $lm = $o['lastModifiedDate'] ?? null;
     echo "---- paket ----\n";
@@ -39,11 +57,9 @@ foreach ($orders as $o) {
     echo "orderDate          = ", var_export($od, true), "  type=", gettype($od), "\n";
     echo "lastModifiedDate   = ", var_export($lm, true), "  type=", gettype($lm), "\n";
     echo "orderDate is_numeric= ", var_export(is_numeric($od), true), "\n";
-    // Ham kaynakta da bak: trendyol.php normalize ettikten sonra orderDate ne?
     echo "orderDate raw-class= ", $od === null ? 'null' : (is_numeric($od) ? 'numeric' : 'non-numeric-string'), "\n";
 
     // strtotime karşılaştırması
-    date_default_timezone_set('Europe/Istanbul');
     if (is_numeric($od)) {
         $num = (int)$od;
         if ($num > 100000000000) $num = intdiv($num, 1000);
@@ -53,10 +69,9 @@ foreach ($orders as $o) {
         echo "strtotime(UTC)     = ", (new DateTimeImmutable($od, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Europe/Istanbul'))->format('Y-m-d H:i:s'), " (Istanbul)\n";
     }
     echo "stored order_date  = ";
-    $q = $db->prepare("SELECT order_date FROM orders WHERE package_number=? LIMIT 1");
-    $q->execute([(string)($o['packageNumber'] ?? '')]);
-    $row = $q->fetch(PDO::FETCH_ASSOC);
-    if ($row) { echo date('Y-m-d H:i:s', (int)$row['order_date']), " (epoch {$row['order_date']})\n"; }
+    $storedDate->execute([$uid, (string)($o['packageNumber'] ?? '')]);
+    $epoch = $storedDate->fetchColumn();
+    if ($epoch !== false) { echo date('Y-m-d H:i:s', (int)$epoch), " (epoch $epoch)\n"; }
     else { echo "(db'de yok)\n"; }
 }
 echo "timezone=", date_default_timezone_get(), "\n";

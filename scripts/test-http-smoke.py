@@ -252,6 +252,23 @@ with tempfile.TemporaryDirectory(prefix="karfiyat-http-") as tmp:
             print("PASS explicit current catalog update preserves selling price")
             print("PASS explicit dated group cost confirmation and idempotent save")
             print("PASS private scenario preview, selection, unknown VAT and unchanged persisted cost")
+            partial_lines = json.dumps([
+                {"line_id": "L1", "barcode": "CI001", "quantity": 1, "price": 100, "commission_rate": 19, "status": "Delivered"},
+                {"line_id": "L2", "barcode": "CI002", "quantity": 1, "price": 100, "status": "Cancelled"},
+            ])
+            with sqlite3.connect(db) as con:
+                con.execute("INSERT INTO integrations(user_id,marketplace,seller_id,stage) VALUES(?,?,?,?)",
+                            (uid, "trendyol", "invalid-test-seller", 1))
+                con.execute("INSERT INTO orders(user_id,marketplace,order_number,package_number,status,total_price,order_date,lines,currency_code,country_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                            (uid, "trendyol", "CI-PARTIAL", "CI-PARTIAL-PACKAGE", "Delivered", 200, now, partial_lines, "TRY", "TR"))
+            status, page = request("dashboard.php?days=7")
+            assert status == 200 and re.search(r'Toplam satış</div><strong[^>]*>₺817,74</strong>', page)
+            ciro_command = ["php", "-d", "auto_prepend_file=" + str(prepend), "scripts/reconcile-ciro.php", "7"]
+            report = subprocess.run(ciro_command, cwd=root, check=True, capture_output=True, text=True, timeout=10)
+            assert "ciro=817,74 TL · aktif paket=2/2" in report.stdout, report.stdout
+            with sqlite3.connect(db) as con:
+                assert con.execute("SELECT COUNT(*) FROM sync_status WHERE user_id=? AND job='orders'", (uid,)).fetchone() == (0,)
+            print("PASS read-only CLI turnover matches dashboard with a partial cancellation")
             status, page = request("iade-kontrol.php")
             assert status == 200 and "normal iadeler için işlem gerekmez" in page
             with sqlite3.connect(db) as con:

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/dashboard_orders.php';
 
 $u = require_login();
 
@@ -34,14 +35,10 @@ foreach ($catalogProducts as $p) {
 }
 
 // Siparişler
-$q = db()->prepare("SELECT * FROM orders WHERE user_id = ? AND marketplace = ? AND order_date >= ? ORDER BY order_date DESC");
-$q->execute([$u['id'], $mp, $fromTs]);
 $expenseEvidence=$mp==='trendyol'?period_expense_evidence(db(),(int)$u['id'],$fromTs,time()):null;
 $returnOverview=$mp==='trendyol'?return_inventory_period(db(),(int)$u['id'],$fromTs,time()+1):null;
 $tariffState=$mp==='trendyol'?cargo_tariff_status(cargo_tariffs(),(new DateTimeImmutable('now',new DateTimeZone('Europe/Istanbul')))->format('Y-m-d')):null;
-$orders = commission_profit_overlay(db(),(int)$u['id'],cargo_profit_overlay(db(),(int)$u['id'],cost_history_overlay(db(),(int)$u['id'],$q->fetchAll())));
-
-$orders=closed_package_loss_overlay(db(),(int)$u['id'],$orders);
+$orders = dashboard_orders(db(), (int)$u['id'], $mp, $fromTs);
 $closedCount=0;$closedKnown=0;$closedLoss=0.0;
 // Aggregasyon
 $ciro = 0.0; $maliyetliCiro = 0.0;
@@ -53,7 +50,7 @@ $profitGaps=[];
 
 foreach ($orders as $o) {
     if(isset($o['closed_loss'])){$closedCount++;if($o['closed_loss']['loss']!==null){$closedKnown++;$closedLoss+=(float)$o['closed_loss']['loss'];}continue;}
-    if (!order_is_active_sale($o)) continue;
+    if (!dashboard_counts_order_as_sale($o)) continue;
     $o['lines'] = is_array($o['lines'])?$o['lines']:(json_decode($o['lines']??'[]',true)?:[]);
     $sale = (float)$o['total_price'];
     $ciro += $sale;
@@ -80,7 +77,7 @@ foreach ($orders as $o) {
 // Bugün saatlik (dashboard mini grafik)
 $todayHourly = array_fill(0, 24, 0.0);
 foreach ($orders as $o) {
-    if (isset($o['closed_loss'])||!order_is_active_sale($o)) continue;
+    if (!dashboard_counts_order_as_sale($o)) continue;
     if ((int)$o['order_date'] >= strtotime('today')) {
         $todayHourly[(int)date('G', (int)$o['order_date'])] += (float)$o['total_price'];
     }

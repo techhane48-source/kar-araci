@@ -1,7 +1,13 @@
 <?php
 declare(strict_types=1);
 $dir=sys_get_temp_dir().'/karfiyat-verify-'.bin2hex(random_bytes(8));mkdir($dir,0700);define('DB_PATH',$dir.'/test.sqlite');
-register_shutdown_function(static function()use($dir){foreach(glob($dir.'/{*,.*}',GLOB_BRACE)?:[] as $f)if(is_file($f))unlink($f);rmdir($dir);});
+register_shutdown_function(static function () use ($dir): void {
+    foreach (scandir($dir) ?: [] as $name) {
+        $path = $dir . DIRECTORY_SEPARATOR . $name;
+        if (is_file($path)) unlink($path);
+    }
+    rmdir($dir);
+});
 require_once __DIR__.'/../includes/functions.php';
 require_once __DIR__.'/../includes/verify_trendyol.php';
 $db=db();$db->prepare("INSERT INTO users(email,password_hash,is_demo) VALUES(?,?,?)")->execute(['verify@example.invalid','synthetic',0]);$uid=(int)$db->lastInsertId();

@@ -63,6 +63,7 @@ jobs:
               run_test php scripts/test-backup-restore.php
               run_test php scripts/test-release-preflight.php
               run_test php scripts/test-large-catalog.php
+              run_test python3 scripts/test-deploy-rollback.py
               ;;
             http)
               run_test env KAR_BROWSER_TEST=1 python3 scripts/test-http-smoke.py

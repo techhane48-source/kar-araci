@@ -33,7 +33,14 @@ tar czf "$DIR/karfiyat-$S.tar.gz" -C "$T/src" includes public_html scripts
 cp "$T/src/scripts/deploy/canli-guncelle.sh" "$DIR/canli-guncelle.sh"
 cp "$T/src/scripts/deploy/oto-yayin.sh" "$DIR/oto-yayin.sh.yeni" 2>/dev/null && mv "$DIR/oto-yayin.sh.yeni" "$DIR/oto-yayin.sh"
 
-if bash "$DIR/canli-guncelle.sh" yayinla "$DIR/karfiyat-$S.tar.gz"; then SONUC="yayinda"; else SONUC="basarisiz-geri-alindi"; fi
+if bash "$DIR/canli-guncelle.sh" yayinla "$DIR/karfiyat-$S.tar.gz"; then
+  SONUC="yayinda"
+else
+  case "$?" in
+    2) SONUC="basarisiz-geri-alindi" ;;
+    *) SONUC="basarisiz" ;;
+  esac
+fi
 echo "$SHA" > "$DIR/son-yayinlanan.$SONUC"
 # Herkese açık durum dosyası (gizli bilgi içermez): hangi commit yayında, sonuç ne
 printf 'commit=%s\nsonuc=%s\nzaman=%s\n' "$SHA" "$SONUC" "$(date '+%F %T %z')" > "$ROOT/public_html/yayin-durumu.txt"
